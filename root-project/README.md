@@ -34,7 +34,17 @@ A local full-stack environment:
    `web_design_senior_project`, user `root`, and an empty password. Change
    `DB_PASSWORD` in `.env` if you set a root password in Laragon.
 
-3. Install the frontend:
+3. Create the first OJT administrator account. From the project root, run:
+
+   ```powershell
+   cd backend\
+   php artisan ojt:create-admin your-email@example.com
+   ```
+
+   Replace the example email with your admin email. Enter your name and
+   password when prompted.
+
+4. Install the frontend:
 
    ```powershell
    cd frontend
