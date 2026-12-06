@@ -5,6 +5,7 @@ export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '/api').replac
 export interface ApiRequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
   auth?: boolean;
+  responseType?: 'json' | 'blob';
 }
 
 export class ApiError extends Error {
@@ -40,19 +41,24 @@ export function clearToken(): void {
 }
 
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
-  const { body, auth = true, headers, ...requestInit } = options;
+  const { body, auth = true, headers, responseType = 'json', ...requestInit } = options;
   const token = getToken();
+  const multipart = body instanceof FormData;
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...requestInit,
     headers: {
       Accept: 'application/json',
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(body !== undefined && !multipart ? { 'Content-Type': 'application/json' } : {}),
       ...(auth && token ? { Authorization: `Bearer ${token}` } : {}),
       ...headers,
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: multipart ? body : body === undefined ? undefined : JSON.stringify(body),
   });
+
+  if (response.ok && responseType === 'blob') {
+    return (await response.blob()) as T;
+  }
 
   const payload: unknown = await response.json().catch(() => null);
 
@@ -68,10 +74,24 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     const message =
       isRecord(payload) && typeof payload.message === 'string'
         ? payload.message
-        : `Request failed with status ${response.status}`;
+        : response.status === 413
+          ? 'The upload exceeded the server size limit.'
+          : `Request failed with status ${response.status}`;
 
     throw new ApiError(message, response.status, errors);
   }
 
   return payload as T;
+}
+
+export function errorText(error: unknown): string {
+  if (error instanceof ApiError) {
+    return (
+      Object.values(error.errors ?? {})
+        .flat()
+        .join(' ') || error.message
+    );
+  }
+
+  return 'Unable to reach the API. Try again.';
 }

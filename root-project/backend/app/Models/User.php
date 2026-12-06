@@ -18,6 +18,13 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
+    protected $attributes = ['role' => 'unassigned'];
+
+    public function isSupervisor(string $type): bool
+    {
+        return $this->role === 'supervisor' && $this->supervisor_type === $type;
+    }
+
     /**
      * Get the attributes that should be cast.
      *

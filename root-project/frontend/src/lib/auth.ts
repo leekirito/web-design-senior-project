@@ -4,6 +4,9 @@ export interface AuthUser {
   id: number;
   name: string;
   email: string;
+  role: 'unassigned' | 'student' | 'supervisor' | 'admin';
+  supervisor_type: 'advisor' | 'mentor' | null;
+  company_id: number | null;
   created_at: string | null;
   updated_at: string | null;
 }

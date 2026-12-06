@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, apiRequest, clearToken, getToken } from './lib/api';
 import { auth, type AuthUser } from './lib/auth';
+import { OjtWorkspace } from './OjtWorkspace';
 
 interface HealthStatus {
   status: string;
@@ -110,12 +111,9 @@ function App() {
 
   return (
     <main className="min-h-screen bg-slate-950 px-4 py-12 text-slate-100">
-      <div className="mx-auto flex max-w-2xl flex-col gap-8">
+      <div className="mx-auto flex max-w-4xl flex-col gap-8">
         <header className="flex flex-col gap-2">
-          <h1 className="text-3xl font-semibold tracking-tight">Full-stack starter</h1>
-          <p className="text-slate-400">
-            React + TypeScript + Tailwind talking to Laravel, Sanctum, and MySQL.
-          </p>
+          <h1 className="text-3xl font-semibold tracking-tight">OJT Manager</h1>
         </header>
 
         <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
@@ -141,9 +139,6 @@ function App() {
               <h2 className="text-xl font-medium">Welcome, {user.name}</h2>
               <p className="text-sm text-slate-400">{user.email}</p>
             </div>
-            <p className="text-sm text-slate-300">
-              This content is protected by <code className="text-emerald-300">auth:sanctum</code>.
-            </p>
             <button
               type="button"
               onClick={() => void handleLogout()}
@@ -151,6 +146,7 @@ function App() {
             >
               Log out
             </button>
+            <OjtWorkspace key={user.id} user={user} />
           </section>
         ) : (
           <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-xl">

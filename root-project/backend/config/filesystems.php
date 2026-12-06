@@ -29,6 +29,12 @@ return [
     */
 
     'disks' => [
+        'ojt_documents' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/ojt-documents'),
+            'visibility' => 'private',
+            'throw' => false,
+        ],
 
         'local' => [
             'driver' => 'local',
