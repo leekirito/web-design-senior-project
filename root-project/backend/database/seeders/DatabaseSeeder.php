@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -15,11 +14,26 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        $this->call([
+            CompanySeeder::class,
+            UserSeeder::class,
+            PlacementSeeder::class,
+            TimeLogSeeder::class,
+            DailyLogSeeder::class,
+            DocumentSeeder::class,
         ]);
+
+        $this->command?->table(
+            ['Account', 'Email', 'Password'],
+            [
+                ['OJT administrator', 'admin@ojt.test', UserSeeder::PASSWORD],
+                ['Faculty advisor', 'advisor@ojt.test', UserSeeder::PASSWORD],
+                ['Industry mentor (Acme)', 'mentor@ojt.test', UserSeeder::PASSWORD],
+                ['Industry mentor (Brightwave)', 'mentor2@ojt.test', UserSeeder::PASSWORD],
+                ['Student (Acme)', 'student@ojt.test', UserSeeder::PASSWORD],
+                ['Student (Brightwave)', 'student2@ojt.test', UserSeeder::PASSWORD],
+                ['Unassigned applicant', 'unassigned@ojt.test', UserSeeder::PASSWORD],
+            ],
+        );
     }
 }
