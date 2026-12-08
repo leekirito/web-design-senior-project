@@ -1,264 +1,206 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { ApiError, apiRequest, clearToken, getToken } from './lib/api';
+import { useCallback, useEffect, useState } from 'react';
+import { apiRequest, clearToken, errorText, getToken } from './lib/api';
 import { auth, type AuthUser } from './lib/auth';
-import { OjtWorkspace } from './OjtWorkspace';
+import type { Placement, SectionId } from './lib/types';
+import { AppShell } from './layout/AppShell';
+import { AuthScreen } from './screens/AuthScreen';
+import { AdminSetupScreen } from './screens/AdminSetupScreen';
+import { DocumentsScreen } from './screens/DocumentsScreen';
+import { PlacementsScreen } from './screens/PlacementsScreen';
+import { StudentTodayScreen } from './screens/StudentTodayScreen';
+import { BrandMark } from './components/Brand';
+import { Button, Spinner } from './components/Button';
+import { EmptyState } from './components/Feedback';
+import { PageHeader, Panel } from './components/Panel';
 
-interface HealthStatus {
-  status: string;
-  database: string;
-}
-
-type AuthMode = 'login' | 'register';
-
-function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    const firstValidationError = Object.values(error.errors ?? {}).flat()[0];
-
-    return firstValidationError ?? error.message;
-  }
-
-  return 'Unable to reach the API. Is the Laravel server running?';
+function sectionFor(user: AuthUser): SectionId {
+  return user.role === 'student' || user.role === 'unassigned' ? 'today' : 'placements';
 }
 
 function App() {
-  const [mode, setMode] = useState<AuthMode>('login');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [passwordConfirmation, setPasswordConfirmation] = useState('');
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isCheckingSession, setIsCheckingSession] = useState(() => getToken() !== null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [section, setSection] = useState<SectionId>('today');
+
+  const [placements, setPlacements] = useState<Placement[] | null>(null);
+  const [placementsLoading, setPlacementsLoading] = useState(false);
+  const [placementsError, setPlacementsError] = useState<string | null>(null);
+
+  const loadPlacements = useCallback(async (targetUser: AuthUser | null) => {
+    if (!targetUser || targetUser.role === 'unassigned') {
+      setPlacements(null);
+      setPlacementsLoading(false);
+      return;
+    }
+
+    setPlacementsLoading(true);
+    try {
+      setPlacements(await apiRequest<Placement[]>('/placements'));
+      setPlacementsError(null);
+    } catch (failure) {
+      setPlacementsError(errorText(failure));
+    } finally {
+      setPlacementsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let isActive = true;
-
-    void apiRequest<HealthStatus>('/health')
-      .then((result) => {
-        if (isActive) {
-          setHealth(result);
-        }
-      })
-      .catch(() => {
-        if (isActive) {
-          setHealth(null);
-        }
-      });
-
     if (!getToken()) {
-      return () => {
-        isActive = false;
-      };
+      return;
     }
+
+    let active = true;
 
     void auth
       .me()
       .then((currentUser) => {
-        if (isActive) {
+        if (active) {
           setUser(currentUser);
+          setSection(sectionFor(currentUser));
+          void loadPlacements(currentUser);
         }
       })
       .catch(() => {
-        if (isActive) {
-          clearToken();
-        }
+        if (active) clearToken();
       })
       .finally(() => {
-        if (isActive) {
-          setIsCheckingSession(false);
-        }
+        if (active) setIsCheckingSession(false);
       });
 
     return () => {
-      isActive = false;
+      active = false;
     };
-  }, []);
+  }, [loadPlacements]);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setIsSubmitting(true);
-    setError(null);
+  useEffect(() => {
+    document.title = user ? `OJT Manager · ${section}` : 'OJT Manager · Records office';
+  }, [section, user]);
 
-    try {
-      const authenticatedUser =
-        mode === 'register'
-          ? await auth.register({
-              name,
-              email,
-              password,
-              password_confirmation: passwordConfirmation,
-            })
-          : await auth.login({ email, password });
+  function handleAuthenticated(nextUser: AuthUser) {
+    setUser(nextUser);
+    setSection(sectionFor(nextUser));
+    void loadPlacements(nextUser);
+  }
 
-      setUser(authenticatedUser);
-      setPassword('');
-      setPasswordConfirmation('');
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setIsSubmitting(false);
-    }
+  function updatePlacement(updated: Placement) {
+    setPlacements((current) => {
+      const records = current ?? [];
+      return records.some((record) => record.id === updated.id)
+        ? records.map((record) => (record.id === updated.id ? updated : record))
+        : [...records, updated];
+    });
+    setPlacementsError(null);
   }
 
   async function handleLogout() {
     await auth.logout().catch(() => undefined);
+    clearToken();
     setUser(null);
+    setSection('today');
+    setPlacements(null);
+    setPlacementsLoading(false);
+    setPlacementsError(null);
   }
 
-  const isHealthy = health?.status === 'ok' && health.database === 'connected';
+  if (isCheckingSession) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-paper px-4">
+        <div
+          role="status"
+          aria-label="Restoring session"
+          className="flex flex-col items-center gap-4"
+        >
+          <BrandMark tone="ink" />
+          <p className="font-display text-h2 text-ink">Opening your record</p>
+          <Spinner className="text-primary" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthScreen onAuthenticated={handleAuthenticated} />;
+  }
+
+  const placement = placements?.[0] ?? null;
+
+  let content;
+  if (user.role === 'unassigned') {
+    content = (
+      <div className="flex flex-col gap-5">
+        <PageHeader
+          title="Account awaiting assignment"
+          description={`Signed in as ${user.email}.`}
+        />
+        <Panel>
+          <EmptyState
+            icon="shieldCheck"
+            title="Your role is not assigned yet"
+            description="Ask your OJT administrator to assign you as a student or supervisor. Once assigned, your placement, attendance, and documents will open here."
+            action={
+              <Button variant="secondary" onClick={() => void handleLogout()}>
+                Log out
+              </Button>
+            }
+          />
+        </Panel>
+      </div>
+    );
+  } else if (section === 'today' && user.role === 'student') {
+    content = (
+      <StudentTodayScreen
+        user={user}
+        placement={placement}
+        placementsLoading={placementsLoading}
+        placementsError={placementsError}
+        onRetryPlacements={() => void loadPlacements(user)}
+      />
+    );
+  } else if (section === 'documents') {
+    content = (
+      <DocumentsScreen
+        user={user}
+        canUpload={user.role === 'student' && placement !== null}
+        uploadBlockedReason={
+          user.role === 'student' && placement === null
+            ? 'A placement must be assigned before you can upload a weekly report or milestone PDF. Ask your OJT administrator.'
+            : undefined
+        }
+      />
+    );
+  } else if (section === 'setup' && user.role === 'admin') {
+    content = (
+      <AdminSetupScreen
+        placements={placements}
+        placementsLoading={placementsLoading}
+        placementsError={placementsError}
+        onRetryPlacements={() => void loadPlacements(user)}
+        onPlacementChange={updatePlacement}
+      />
+    );
+  } else {
+    content = (
+      <PlacementsScreen
+        user={user}
+        placements={placements}
+        loading={placementsLoading}
+        error={placementsError}
+        onRetry={() => void loadPlacements(user)}
+        onPlacementChange={updatePlacement}
+        onOpenSetup={user.role === 'admin' ? () => setSection('setup') : undefined}
+      />
+    );
+  }
 
   return (
-    <main className="min-h-screen bg-slate-950 px-4 py-12 text-slate-100">
-      <div className="mx-auto flex max-w-4xl flex-col gap-8">
-        <header className="flex flex-col gap-2">
-          <h1 className="text-3xl font-semibold tracking-tight">OJT Manager</h1>
-        </header>
-
-        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
-          <h2 className="text-lg font-medium">API health</h2>
-          <div className="mt-4 flex items-center gap-3">
-            <span
-              className={`size-3 rounded-full ${isHealthy ? 'bg-emerald-400' : 'bg-amber-400'}`}
-              aria-hidden="true"
-            />
-            <p className="text-sm text-slate-300">
-              {isHealthy
-                ? 'Laravel is reachable and the database is connected.'
-                : 'Waiting for Laravel on http://127.0.0.1:8000 ...'}
-            </p>
-          </div>
-        </section>
-
-        {isCheckingSession ? (
-          <p className="text-sm text-slate-400">Checking your session...</p>
-        ) : user ? (
-          <section className="flex flex-col gap-6 rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
-            <div className="flex flex-col gap-1">
-              <h2 className="text-xl font-medium">Welcome, {user.name}</h2>
-              <p className="text-sm text-slate-400">{user.email}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              className="self-start rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-900 transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
-            >
-              Log out
-            </button>
-            <OjtWorkspace key={user.id} user={user} />
-          </section>
-        ) : (
-          <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
-            <div className="flex gap-2" role="tablist" aria-label="Authentication mode">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'login'}
-                onClick={() => {
-                  setMode('login');
-                  setError(null);
-                }}
-                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                  mode === 'login' ? 'bg-emerald-400 text-slate-950' : 'bg-slate-800 text-slate-300'
-                }`}
-              >
-                Log in
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'register'}
-                onClick={() => {
-                  setMode('register');
-                  setError(null);
-                }}
-                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                  mode === 'register'
-                    ? 'bg-emerald-400 text-slate-950'
-                    : 'bg-slate-800 text-slate-300'
-                }`}
-              >
-                Register
-              </button>
-            </div>
-
-            <form
-              onSubmit={(event) => void handleSubmit(event)}
-              className="mt-6 flex flex-col gap-4"
-            >
-              {mode === 'register' && (
-                <label className="flex flex-col gap-2 text-sm">
-                  <span className="text-slate-300">Name</span>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                    autoComplete="name"
-                    required
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 focus:border-emerald-400 focus:outline-none"
-                  />
-                </label>
-              )}
-
-              <label className="flex flex-col gap-2 text-sm">
-                <span className="text-slate-300">Email</span>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  autoComplete="email"
-                  required
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 focus:border-emerald-400 focus:outline-none"
-                />
-              </label>
-
-              <label className="flex flex-col gap-2 text-sm">
-                <span className="text-slate-300">Password</span>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                  minLength={mode === 'register' ? 8 : undefined}
-                  required
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 focus:border-emerald-400 focus:outline-none"
-                />
-              </label>
-
-              {mode === 'register' && (
-                <label className="flex flex-col gap-2 text-sm">
-                  <span className="text-slate-300">Confirm password</span>
-                  <input
-                    type="password"
-                    value={passwordConfirmation}
-                    onChange={(event) => setPasswordConfirmation(event.target.value)}
-                    autoComplete="new-password"
-                    minLength={8}
-                    required
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-100 focus:border-emerald-400 focus:outline-none"
-                  />
-                </label>
-              )}
-
-              {error && (
-                <p role="alert" className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">
-                  {error}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="self-start rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {isSubmitting ? 'Please wait...' : mode === 'login' ? 'Log in' : 'Create account'}
-              </button>
-            </form>
-          </section>
-        )}
-      </div>
-    </main>
+    <AppShell
+      user={user}
+      section={section}
+      onNavigate={setSection}
+      onLogout={() => void handleLogout()}
+    >
+      {content}
+    </AppShell>
   );
 }
 
