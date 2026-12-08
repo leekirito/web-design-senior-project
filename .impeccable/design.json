@@ -1,0 +1,325 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-04-09T00:00:00Z",
+  "title": "Design System: OJT Manager",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#f2f4f1",
+        "tonalRamp": ["#141816", "#222a27", "#3a4641", "#5a6661", "#7b8782", "#a9b3ae", "#d6ddd8", "#f2f4f1"]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Filing Surface",
+        "canonical": "#ffffff",
+        "tonalRamp": ["#151919", "#242b29", "#3f4a46", "#626e69", "#87938e", "#b7c1bc", "#e3e8e5", "#ffffff"]
+      },
+      "surface-2": {
+        "role": "neutral",
+        "displayName": "Quiet Surface",
+        "canonical": "#fafbf9",
+        "tonalRamp": ["#141817", "#232a28", "#3d4844", "#606b66", "#84908a", "#b4bfba", "#e0e6e2", "#fafbf9"]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ledger Ink",
+        "canonical": "#18211f",
+        "tonalRamp": ["#0b100f", "#18211f", "#2a3532", "#3f4d49", "#5a6863", "#7c8a85", "#b0bbb6", "#e4e9e6"]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#5a655f",
+        "tonalRamp": ["#111514", "#1f2926", "#33403b", "#4a5651", "#5a655f", "#7d8983", "#b3bebb", "#e6ebe8"]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Rule Line",
+        "canonical": "#d6dcd6",
+        "tonalRamp": ["#151918", "#252d2a", "#3d4843", "#5f6b65", "#88938d", "#b4bfba", "#d6dcd6", "#f4f6f4"]
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Record Green",
+        "canonical": "#173e3a",
+        "tonalRamp": ["#081312", "#0f2a27", "#173e3a", "#24524d", "#346b64", "#5a8f87", "#a8c9c3", "#e3ece8"]
+      },
+      "primary-hover": {
+        "role": "primary",
+        "displayName": "Deep Ledger",
+        "canonical": "#0f2e2b",
+        "tonalRamp": ["#060f0e", "#0f2e2b", "#18423d", "#25544f", "#3a6e67", "#66928a", "#b2cdc8", "#e7efee"]
+      },
+      "primary-soft": {
+        "role": "primary",
+        "displayName": "Mint Wash",
+        "canonical": "#e3ece8",
+        "tonalRamp": ["#0a1412", "#162623", "#243d38", "#3a5a53", "#5d7f78", "#8fb0a8", "#c8dbd5", "#e3ece8"]
+      },
+      "on-primary": {
+        "role": "neutral",
+        "displayName": "On Primary",
+        "canonical": "#f7faf6",
+        "tonalRamp": ["#141816", "#232b28", "#3b4642", "#5f6a65", "#87928d", "#b8c3be", "#dde5df", "#f7faf6"]
+      },
+      "accent": {
+        "role": "secondary",
+        "displayName": "Office Brass",
+        "canonical": "#8a5a00",
+        "tonalRamp": ["#1a1000", "#2f1d00", "#4a2f00", "#6a4300", "#8a5a00", "#b07a1f", "#ddb670", "#f3e8cd"]
+      },
+      "accent-soft": {
+        "role": "secondary",
+        "displayName": "Brass Tint",
+        "canonical": "#f3e8cd",
+        "tonalRamp": ["#1a1305", "#2f2410", "#4a3a1a", "#6a5628", "#8a7340", "#b39a63", "#dccb9a", "#f3e8cd"]
+      },
+      "focus": {
+        "role": "tertiary",
+        "displayName": "Focus Blue",
+        "canonical": "#2f6fa3",
+        "tonalRamp": ["#09131b", "#11273a", "#1b3f5d", "#24567d", "#2f6fa3", "#5a93c0", "#a8c5de", "#e4eef7"]
+      },
+      "success": {
+        "role": "semantic",
+        "displayName": "Approved Green",
+        "canonical": "#1f6b4a",
+        "tonalRamp": ["#08140f", "#10281d", "#1a3f2e", "#1f6b4a", "#2f8a62", "#63b08a", "#9cc9b0", "#e3f1e8"]
+      },
+      "success-bg": {
+        "role": "semantic",
+        "displayName": "Approved Wash",
+        "canonical": "#e3f1e8",
+        "tonalRamp": ["#0b1510", "#16281f", "#244235", "#35614f", "#5a8b76", "#8fb7a2", "#c8ddd1", "#e3f1e8"]
+      },
+      "success-border": {
+        "role": "semantic",
+        "displayName": "Approved Border",
+        "canonical": "#9cc9b0",
+        "tonalRamp": ["#0c1712", "#183024", "#285044", "#3d7a66", "#5ea289", "#9cc9b0", "#cfe4d8", "#edf7f2"]
+      },
+      "warning": {
+        "role": "semantic",
+        "displayName": "Pending Amber",
+        "canonical": "#7a4e00",
+        "tonalRamp": ["#181000", "#2d1d00", "#4a3100", "#6a4700", "#7a4e00", "#a06a12", "#ddb670", "#fbefd2"]
+      },
+      "warning-bg": {
+        "role": "semantic",
+        "displayName": "Pending Wash",
+        "canonical": "#fbefd2",
+        "tonalRamp": ["#1a1406", "#302610", "#4f3f1a", "#74602d", "#9a8248", "#c7ad6f", "#ead9a8", "#fbefd2"]
+      },
+      "warning-border": {
+        "role": "semantic",
+        "displayName": "Pending Border",
+        "canonical": "#ddb670",
+        "tonalRamp": ["#1a1407", "#332811", "#584521", "#846734", "#b0894a", "#ddb670", "#efdcae", "#fbf3dd"]
+      },
+      "danger": {
+        "role": "semantic",
+        "displayName": "Problem Red",
+        "canonical": "#a02c25",
+        "tonalRamp": ["#1a0a09", "#331312", "#5a1f1b", "#7d2722", "#a02c25", "#c45a52", "#e0a7a2", "#fbe6e4"]
+      },
+      "danger-bg": {
+        "role": "semantic",
+        "displayName": "Problem Wash",
+        "canonical": "#fbe6e4",
+        "tonalRamp": ["#1a0f0e", "#33201f", "#5a3735", "#82514e", "#ad7773", "#d3a7a4", "#efcecc", "#fbe6e4"]
+      },
+      "danger-border": {
+        "role": "semantic",
+        "displayName": "Problem Border",
+        "canonical": "#e0a7a2",
+        "tonalRamp": ["#1a0f0f", "#352120", "#5f3a38", "#8a5754", "#b87a76", "#e0a7a2", "#f0cdca", "#fbeae8"]
+      },
+      "info": {
+        "role": "semantic",
+        "displayName": "Info Blue",
+        "canonical": "#245e91",
+        "tonalRamp": ["#08121b", "#10263a", "#1a3f5f", "#245e91", "#3f7ab0", "#73a3ce", "#a8c5de", "#e4eef7"]
+      },
+      "info-bg": {
+        "role": "semantic",
+        "displayName": "Info Wash",
+        "canonical": "#e4eef7",
+        "tonalRamp": ["#0b141c", "#18293a", "#29445f", "#42688a", "#6a8fb0", "#9cb8d3", "#ccdeed", "#e4eef7"]
+      },
+      "info-border": {
+        "role": "semantic",
+        "displayName": "Info Border",
+        "canonical": "#a8c5de",
+        "tonalRamp": ["#0d161f", "#1b2f45", "#2f4d6d", "#4b6f96", "#7194b8", "#a8c5de", "#d1e1ef", "#edf5fb"]
+      },
+      "neutral": {
+        "role": "semantic",
+        "displayName": "Neutral Gray",
+        "canonical": "#4f5a55",
+        "tonalRamp": ["#111413", "#1f2724", "#333d39", "#4f5a55", "#6a7670", "#96a19b", "#c9d2cc", "#ecefec"]
+      },
+      "neutral-bg": {
+        "role": "semantic",
+        "displayName": "Neutral Wash",
+        "canonical": "#ecefec",
+        "tonalRamp": ["#131615", "#232a27", "#3b4541", "#5d6863", "#838e89", "#b6c0bb", "#d9dfdc", "#ecefec"]
+      },
+      "neutral-border": {
+        "role": "semantic",
+        "displayName": "Neutral Border",
+        "canonical": "#c9d2cc",
+        "tonalRamp": ["#141817", "#252d2a", "#3f4945", "#636e69", "#8c9792", "#bac4bf", "#c9d2cc", "#eff2f0"]
+      },
+      "brand": {
+        "role": "primary",
+        "displayName": "Archive Green",
+        "canonical": "#12332f",
+        "tonalRamp": ["#060f0e", "#0c211e", "#12332f", "#1e4a44", "#2f655d", "#5a8d84", "#a7c7c1", "#e2ecea"]
+      },
+      "on-brand": {
+        "role": "neutral",
+        "displayName": "On Archive",
+        "canonical": "#f2f4f1",
+        "tonalRamp": ["#141816", "#222a27", "#3a4641", "#5a6661", "#7b8782", "#a9b3ae", "#d6ddd8", "#f2f4f1"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Rare hero heading on the sign-in aside." },
+      "h1": { "displayName": "Page Title", "purpose": "Primary page titles and major screen headings." },
+      "h2": { "displayName": "Section Title", "purpose": "Large section headings when a page needs a second level." },
+      "h3": { "displayName": "Panel Title", "purpose": "Panel, card, and section headings." },
+      "body": { "displayName": "Body", "purpose": "Default UI copy, descriptions, and form values." },
+      "small": { "displayName": "Small", "purpose": "Labels, controls, table content, and supporting text." },
+      "micro": { "displayName": "Micro", "purpose": "Metadata, table headers, badges, and compact system text." }
+    },
+    "shadows": [
+      {
+        "name": "panel-overlay",
+        "value": "0 1px 2px rgb(24 33 31 / 0.06), 0 16px 40px -24px rgb(24 33 31 / 0.35)",
+        "purpose": "Lift floating menus/popovers above the flat record surface."
+      },
+      {
+        "name": "input-edge",
+        "value": "0 1px 0 rgb(24 33 31 / 0.02)",
+        "purpose": "Subtle edge definition for form controls without making them feel raised."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.2, 0.7, 0.2, 1)",
+        "purpose": "Default calm transition for small UI state changes and entry."
+      },
+      {
+        "name": "duration-fast",
+        "value": "150ms",
+        "purpose": "Color/background feedback for buttons and controls."
+      },
+      {
+        "name": "duration-enter",
+        "value": "420ms",
+        "purpose": "Gentle rise/fade for content entry where motion is helpful."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main action button for record actions such as log in, save, or submit.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Save record</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border:none;border-radius:6px;background:#173e3a;color:#f7faf6;font:600 13px/1.45 \"Public Sans\",ui-sans-serif,system-ui,-apple-system,\"Segoe UI\",sans-serif;cursor:pointer;transition:background-color 150ms cubic-bezier(0.2,0.7,0.2,1);} .ds-btn-primary:hover{background:#0f2e2b;} .ds-btn-primary:focus-visible{outline:2px solid #2f6fa3;outline-offset:2px;} .ds-btn-primary:disabled{opacity:.55;cursor:not-allowed;}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Secondary action for safe alternatives like cancel, back, or view.",
+      "html": "<button class=\"ds-btn-secondary\" type=\"button\">Cancel</button>",
+      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border:1px solid #d6dcd6;border-radius:6px;background:#ffffff;color:#18211f;font:600 13px/1.45 \"Public Sans\",ui-sans-serif,system-ui,-apple-system,\"Segoe UI\",sans-serif;cursor:pointer;transition:background-color 150ms cubic-bezier(0.2,0.7,0.2,1);} .ds-btn-secondary:hover{background:#fafbf9;} .ds-btn-secondary:focus-visible{outline:2px solid #2f6fa3;outline-offset:2px;}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "Labeled text input for forms and record entry.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Email address</span><input class=\"ds-input\" type=\"email\" placeholder=\"name@school.edu\" value=\"\" /></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:6px;max-width:320px;font:400 13px/1.45 \"Public Sans\",ui-sans-serif,system-ui,-apple-system,\"Segoe UI\",sans-serif;color:#18211f;} .ds-field-label{font-weight:500;} .ds-input{height:40px;padding:0 12px;border:1px solid #d6dcd6;border-radius:6px;background:#ffffff;color:#18211f;font:400 15px/1.6 \"Public Sans\",ui-sans-serif,system-ui,-apple-system,\"Segoe UI\",sans-serif;box-shadow:0 1px 0 rgb(24 33 31 / 0.02);} .ds-input::placeholder{color:#5a655f;} .ds-input:hover{border-color:#b8c4be;} .ds-input:focus-visible{outline:2px solid #2f6fa3;outline-offset:2px;border-color:#2f6fa3;}"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "status-approved",
+      "description": "Stamp-like status label for record state (approved, pending, problem).",
+      "html": "<span class=\"ds-badge ds-badge-approved\"><svg class=\"ds-badge-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m8 12.5 2.5 2.5L16 9\"/></svg>Approved</span>",
+      "css": ".ds-badge{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:4px;border:1px solid transparent;font:600 12px/1.35 \"Public Sans\",ui-sans-serif,system-ui,-apple-system,\"Segoe UI\",sans-serif;white-space:nowrap;} .ds-badge-approved{background:#e3f1e8;color:#1f6b4a;border-color:#9cc9b0;} .ds-badge-icon{width:13px;height:13px;flex:0 0 auto;}"
+    },
+    {
+      "name": "Record Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Default container for a record section, form block, or summary.",
+      "html": "<section class=\"ds-panel\"><p class=\"ds-panel-eyebrow\">Today's record</p><h3 class=\"ds-panel-title\">Attendance</h3><p class=\"ds-panel-body\">Clock in and out times are recorded by the system.</p></section>",
+      "css": ".ds-panel{background:#ffffff;color:#18211f;border:1px solid #d6dcd6;border-radius:10px;padding:16px;max-width:360px;} .ds-panel-eyebrow{margin:0 0 4px 0;color:#8a5a00;font:500 12px/1.35 \"Public Sans\",ui-sans-serif,system-ui,-apple-system,\"Segoe UI\",sans-serif;} .ds-panel-title{margin:0;color:#18211f;font:600 17px/1.4 \"Newsreader\",Georgia,\"Times New Roman\",serif;} .ds-panel-body{margin:6px 0 0 0;color:#5a655f;font:400 13px/1.45 \"Public Sans\",ui-sans-serif,system-ui,-apple-system,\"Segoe UI\",sans-serif;}"
+    },
+    {
+      "name": "Navigation Item",
+      "kind": "nav",
+      "refersTo": "button-ghost",
+      "description": "Sidebar navigation item for the app shell; active state indicates the current record area.",
+      "html": "<a class=\"ds-nav-item ds-nav-item-active\" href=\"#\"><svg class=\"ds-nav-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/></svg><span>Today</span></a>",
+      "css": ".ds-nav-item{display:flex;align-items:center;gap:12px;min-height:40px;padding:0 12px;border-radius:6px;border:1px solid transparent;color:rgba(242,244,241,.72);text-decoration:none;font:500 13px/1.45 \"Public Sans\",ui-sans-serif,system-ui,-apple-system,\"Segoe UI\",sans-serif;transition:background-color 150ms cubic-bezier(0.2,0.7,0.2,1),color 150ms cubic-bezier(0.2,0.7,0.2,1);} .ds-nav-item:hover{background:rgba(242,244,241,.06);color:#f2f4f1;} .ds-nav-item-active{background:rgba(242,244,241,.1);border-color:rgba(242,244,241,.1);color:#f2f4f1;} .ds-nav-item:focus-visible{outline:2px solid #8bb8de;outline-offset:2px;} .ds-nav-icon{width:18px;height:18px;flex:0 0 auto;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Records Office",
+    "overview": "OJT Manager should feel like a well-kept school file: calm, official, and trustworthy. It is not a flashy productivity app; it is the place where placements, attendance, daily logs, documents, and approvals are recorded clearly enough to be relied on. The interface uses quiet paper surfaces, ledger-like structure, and restrained green-and-brass accents so students and staff can focus on what is true, what is pending, and what needs action.\n\nThe product's authority comes from order. Information is grouped into panels, tables, and labeled fields; status is shown plainly with stamps/badges and review trails rather than decorative effects. Serif headings give the system an institutional, record-keeping voice, while a plain sans body keeps forms and dense operational data easy to scan. Motion is minimal and functional, used only to confirm state or soften entry.",
+    "keyCharacteristics": [
+      "Calm, official, and low-drama: the UI reads like a maintained record, not a marketing surface.",
+      "Paper-and-ledger structure: surfaces, rules, tables, and panels create clear filing boundaries.",
+      "Status is explicit: approvals, warnings, and missing actions are labeled in plain language with consistent tones.",
+      "Role-appropriate clarity: each screen answers \"what do I do next?\" and \"what is the current record state?\"",
+      "Accessible by default: visible labels, strong focus, readable contrast, and keyboard-friendly controls."
+    ],
+    "rules": [
+      {
+        "name": "The Stamp Rule",
+        "body": "Semantic colors behave like ink stamps on paper: use tinted backgrounds plus darker text/borders for status badges and alerts. Do not use saturated semantic fills as large decorative page areas.",
+        "section": "colors"
+      },
+      {
+        "name": "The Form-Ledger Rule",
+        "body": "Headings may be serif; operational content (labels, inputs, tables, statuses, metadata) stays sans for scan speed and consistency.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-By-Default Rule",
+        "body": "Surfaces are mostly flat and separated by borders, background tone, and alignment. Depth is used to distinguish paper layers (page, panel, overlay), not to dramatize the UI.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use paper neutrals, Record Green, and sparse Office Brass to keep the product calm and official.",
+      "Do make record state explicit with labels, icons, and consistent semantic tones (approved, pending, problem, info).",
+      "Do keep forms and tables structured: visible labels, clear row/field boundaries, and plain-language actions.",
+      "Do preserve strong keyboard focus (2px Focus Blue outline, offset) and visible control states.",
+      "Do use Newsreader for headings and Public Sans for operational UI text."
+    ],
+    "donts": [
+      "Don't turn the product into a generic SaaS dashboard with glossy cards, purple-blue gradients, or decorative startup chrome.",
+      "Don't use playful/gamified treatment (mascots, confetti, bouncy celebration, toy-like illustrations) for official records.",
+      "Don't rely on color alone for status; every status needs text and a clear icon/label.",
+      "Don't add heavy shadows, glass, or noisy motion to \"modernize\" routine record screens.",
+      "Don't hide critical actions behind vague icons; primary actions should read as plain verbs (Log in, Clock in, Save log, Download)."
+    ]
+  }
+}
