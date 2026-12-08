@@ -1,171 +1,108 @@
 import { useEffect, useState } from 'react';
 import { apiRequest, errorText } from '../lib/api';
-import type { AuthUser } from '../lib/auth';
-import {
-  formatClock,
-  formatDate,
-  formatDateRange,
-  formatMinutes,
-  formatShift,
-  formatTime,
-  formatToday,
-  placementTimeline,
-} from '../lib/format';
-import type { AttendanceRecord, AttendanceState, DailyLogEntry, Placement } from '../lib/types';
-import { ApprovalTrail, type ApprovalStage } from '../components/ApprovalTrail';
+import { formatClock, formatDate, formatMinutes, formatShift, formatTime } from '../lib/format';
+import type { AttendanceRecord, AttendanceState, DailyLogContext, DailyLogEntry, Placement } from '../lib/types';
 import { Button } from '../components/Button';
-import { InlineAlert, ErrorState, Skeleton } from '../components/Feedback';
+import { EmptyState, ErrorState, InlineAlert, Skeleton } from '../components/Feedback';
 import { TextAreaField } from '../components/Field';
-import { StatusBadge, type StatusTone } from '../components/StatusBadge';
-import { Panel, PageHeader, SectionHeader } from '../components/Panel';
+import { PageHeader, Panel, SectionHeader } from '../components/Panel';
 import { ProgressBar } from '../components/ProgressBar';
 import { SaveForm } from '../components/SaveForm';
-import { Icon } from '../components/Icon';
+import { StatusBadge } from '../components/StatusBadge';
 
-function AttendanceStatus({ record }: { record: AttendanceRecord | null }) {
-  if (!record) {
-    return (
-      <StatusBadge tone="neutral" icon="clock">
-        Not clocked in
-      </StatusBadge>
-    );
-  }
+const statusMeta = {
+  clocked_in: { tone: 'warning', label: 'Clocked in' },
+  clocked_out: { tone: 'success', label: 'Clocked out' },
+  missed_clock_out: { tone: 'warning', label: 'Missed clock-out' },
+} as const;
 
-  const map: Record<AttendanceRecord['status'], { tone: StatusTone; label: string }> = {
-    clocked_in: { tone: 'info', label: 'On the clock' },
-    clocked_out: { tone: 'success', label: 'Clocked out' },
-    missed_clock_out: { tone: 'warning', label: 'Missed clock-out' },
-  };
+const reviewMeta = {
+  not_submitted: { tone: 'neutral', label: 'Not submitted' },
+  pending_mentor: { tone: 'warning', label: 'Pending mentor review' },
+  mentor_rejected: { tone: 'danger', label: 'Returned by mentor' },
+  pending_advisor: { tone: 'warning', label: 'Pending advisor review' },
+  advisor_rejected: { tone: 'danger', label: 'Returned by advisor' },
+  approved: { tone: 'success', label: 'Approved' },
+} as const;
 
-  return (
-    <StatusBadge
-      tone={map[record.status].tone}
-      icon={record.status === 'clocked_in' ? 'clock' : undefined}
-    >
-      {map[record.status].label}
-    </StatusBadge>
-  );
-}
-
-function RegisterCard({ hours }: { hours: number | null }) {
-  return (
-    <div className="rounded-control border border-line bg-surface-2 px-3 py-2">
-      <dt className="text-micro text-ink-muted">Required hours</dt>
-      <dd className="text-small font-semibold tabular-nums text-ink">
-        {hours === null ? 'Not set' : `${hours.toLocaleString()} hours`}
-      </dd>
-    </div>
-  );
+function useManilaClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return now;
 }
 
 export function StudentTodayScreen({
-  user,
   placement,
-  placementsLoading,
-  placementsError,
-  onRetryPlacements,
+  isLoading,
+  error,
 }: {
-  user: AuthUser;
   placement: Placement | null;
-  placementsLoading: boolean;
-  placementsError: string | null;
-  onRetryPlacements: () => void;
+  isLoading: boolean;
+  error: string;
 }) {
   const [attendance, setAttendance] = useState<AttendanceState | null>(null);
-  const [loadError, setLoadError] = useState('');
+  const [attendanceLoading, setAttendanceLoading] = useState(false);
+  const [attendanceError, setAttendanceError] = useState('');
+  const [actionPending, setActionPending] = useState(false);
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const [reloadToken, setReloadToken] = useState(0);
+  const clock = useManilaClock();
 
   useEffect(() => {
     if (!placement) {
+      setAttendance(null);
       return;
     }
 
-    let active = true;
     const controller = new AbortController();
+    setAttendanceLoading(true);
+    setAttendanceError('');
 
-    async function load() {
-      try {
-        const data = await apiRequest<AttendanceState>('/attendance', {
-          signal: controller.signal,
-        });
-        if (active) {
-          setAttendance(data);
-          setLoadError('');
-        }
-      } catch (failure) {
-        if (active && !controller.signal.aborted) {
-          setLoadError(errorText(failure));
-        }
-      }
-    }
+    void apiRequest<AttendanceState>('/attendance', { signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) setAttendance(data);
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) setAttendanceError(errorText(err));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setAttendanceLoading(false);
+      });
 
-    void load();
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void load();
-    }, 30_000);
+    return () => controller.abort();
+  }, [placement, reloadToken]);
 
-    return () => {
-      active = false;
-      controller.abort();
-      window.clearInterval(interval);
-    };
-  }, [placement]);
-
-  async function refresh() {
-    setRefreshing(true);
-    try {
-      setAttendance(await apiRequest<AttendanceState>('/attendance'));
-      setLoadError('');
-    } catch (failure) {
-      setLoadError(errorText(failure));
-    } finally {
-      setRefreshing(false);
-    }
-  }
-
-  async function clock() {
-    if (!attendance || saving) return;
-
-    const record = attendance.record;
+  async function handleClockAction() {
+    if (!placement) return;
     const wasOpen = record?.status === 'clocked_in';
-    setSaving(true);
+    setActionPending(true);
     setActionError('');
     setNotice('');
 
     try {
-      await apiRequest<AttendanceRecord>(
+      const next = await apiRequest<AttendanceRecord>(
         wasOpen ? `/attendance/${record?.id}/clock-out` : '/attendance/clock-in',
         { method: 'POST' },
       );
+      setAttendance((current) => ({ ...(current ?? { clock_in_blocked_reason: null, daily_log: null, hours_summary: undefined }), record: next }));
       setNotice(wasOpen ? 'Clock-out recorded. Your day is closed.' : 'Clock-in recorded.');
-      setAttendance(await apiRequest<AttendanceState>('/attendance'));
-      setLoadError('');
-    } catch (failure) {
-      setActionError(errorText(failure));
-      try {
-        setAttendance(await apiRequest<AttendanceState>('/attendance'));
-      } catch {
-        // The action error already explains the problem.
-      }
+      setReloadToken((value) => value + 1);
+    } catch (err) {
+      setActionError(errorText(err));
     } finally {
-      setSaving(false);
+      setActionPending(false);
     }
   }
 
-  async function saveLog(data: FormData) {
+  async function handleSaveDailyLog(data: FormData) {
     const context = attendance?.daily_log;
     if (!context) return;
 
-    const entry = await apiRequest<DailyLogEntry>(`/attendance/${context.time_log_id}/daily-log`, {
+    const result = await apiRequest<{ entry: DailyLogEntry; review?: DailyLogContext['review'] }>(`/attendance/${context.time_log_id}/daily-log`, {
       method: 'PUT',
       body: {
         tasks_done: data.get('tasks_done'),
@@ -174,407 +111,189 @@ export function StudentTodayScreen({
     });
 
     setAttendance((current) =>
-      current?.daily_log ? { ...current, daily_log: { ...current.daily_log, entry } } : current,
+      current?.daily_log
+        ? {
+            ...current,
+            daily_log: {
+              ...current.daily_log,
+              locked: false,
+              entry: result.entry,
+              review: result.review ?? current.daily_log.review,
+            },
+          }
+        : current,
     );
   }
 
-  const record = attendance?.record ?? null;
-  const isOpen = record?.status === 'clocked_in';
-  const blocked = attendance?.clock_in_blocked_reason ?? null;
-  const elapsedMinutes = isOpen
-    ? Math.max(0, Math.floor((now.getTime() - new Date(record.clock_in).getTime()) / 60_000))
-    : (record?.minutes ?? null);
-  const timeline = placement
-    ? placementTimeline(placement.start_date, placement.end_date, now)
-    : null;
-
-  const logContext = attendance?.daily_log ?? null;
-  const hasEntry = Boolean(logContext?.entry);
-  const mentorApproved = logContext?.locked ?? false;
-
-  const stages: ApprovalStage[] = [
-    {
-      key: 'mentor',
-      label: 'Industry mentor',
-      person: placement?.mentor.name,
-      state: mentorApproved ? 'approved' : hasEntry ? 'active' : 'waiting',
-      detail: mentorApproved
-        ? 'Reviewed and locked'
-        : hasEntry
-          ? 'Awaiting mentor review'
-          : 'No log submitted today',
-    },
-    {
-      key: 'advisor',
-      label: 'Faculty advisor',
-      person: placement?.advisor.name,
-      state: mentorApproved ? 'active' : 'waiting',
-      detail: mentorApproved ? 'Awaiting advisor review' : 'Opens after mentor approval',
-    },
-  ];
-
-  if (placementsLoading && !placement) {
+  if (isLoading) {
     return (
-      <div className="flex flex-col gap-5">
-        <PageHeader title="Today" description="Opening your placement record…" />
-        <Panel>
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="mt-4 h-24 w-full" />
-          <Skeleton className="mt-4 h-10 w-full" />
-        </Panel>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Panel>
-            <Skeleton className="h-5 w-32" />
-            <Skeleton className="mt-4 h-32 w-full" />
-          </Panel>
-          <Panel>
-            <Skeleton className="h-5 w-32" />
-            <Skeleton className="mt-4 h-32 w-full" />
-          </Panel>
-        </div>
+      <div className="mx-auto max-w-6xl">
+        <Skeleton className="h-10 w-56" />
+        <Skeleton className="mt-6 h-80" />
       </div>
     );
   }
 
-  if (placementsError && !placement) {
+  if (error) {
     return (
-      <div className="flex flex-col gap-5">
-        <PageHeader title="Today" description="Your placement record could not be opened." />
-        <ErrorState message={placementsError} onRetry={onRetryPlacements} />
+      <div className="mx-auto max-w-4xl">
+        <PageHeader eyebrow="Today" title="Today’s record" />
+        <div className="mt-6">
+          <ErrorState title="Could not load your record" message={error} />
+        </div>
       </div>
     );
   }
 
   if (!placement) {
     return (
-      <div className="flex flex-col gap-5">
-        <PageHeader
-          eyebrow={formatToday(now)}
-          title="Today"
-          description="Your account is ready, but no placement has been assigned yet."
-        />
-        <Panel>
-          <div className="flex flex-col items-center gap-3 py-8 text-center">
-            <span className="flex size-11 items-center justify-center rounded-full border border-line bg-surface-2 text-ink-muted">
-              <Icon name="briefcase" size={21} />
-            </span>
-            <div className="max-w-[42ch]">
-              <p className="text-h3 font-semibold text-ink">No placement on file</p>
-              <p className="mt-1 text-small text-ink-muted">
-                Ask your OJT administrator to assign your company, faculty advisor, and industry
-                mentor. Attendance and daily logs open once that record exists.
-              </p>
-            </div>
-          </div>
-        </Panel>
+      <div className="mx-auto max-w-4xl">
+        <PageHeader eyebrow="Today" title="Today’s record" description="Attendance and daily logs are recorded against your OJT placement." />
+        <div className="mt-6">
+          <EmptyState icon="clock" title="No placement on record" description="A placement needs to exist before attendance and daily logs can be recorded. Your administrator can set this up." />
+        </div>
       </div>
     );
   }
 
+  const record = attendance?.record ?? null;
+  const logContext = attendance?.daily_log ?? null;
+  const review = logContext?.review;
+  const isOpen = record?.status === 'clocked_in';
+  const isClosed = record?.status === 'clocked_out' || record?.status === 'missed_clock_out';
+  const blockedReason = !isOpen ? attendance?.clock_in_blocked_reason ?? null : null;
+  const clockInDisabled =
+    actionPending || attendanceLoading || !attendance || isOpen || isClosed || blockedReason !== null;
+  const clockOutDisabled = actionPending || attendanceLoading || !isOpen || isClosed;
+  const elapsedMinutes = isOpen
+    ? Math.max(0, Math.floor((clock.getTime() - new Date(record.clock_in).getTime()) / 60000))
+    : (record?.minutes ?? null);
+  const summary = attendance?.hours_summary;
+  const weekday = new Intl.DateTimeFormat('en-PH', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'Asia/Manila' }).format(clock);
+  const requiredMinutes = summary?.required_minutes ?? null;
+  const approvedMinutes = summary?.approved_minutes ?? 0;
+  const pendingMinutes = summary?.pending_approval_minutes ?? 0;
+  const completionPercent = summary?.completion_percent ?? 0;
+  const remainingMinutes = requiredMinutes === null ? null : Math.max(0, requiredMinutes - approvedMinutes);
+
   return (
-    <div className="flex flex-col gap-5">
+    <div className="mx-auto max-w-6xl">
       <PageHeader
-        eyebrow={formatToday(now)}
-        title="Today"
-        description={`${placement.company.name} · ${placement.student_no} · Shift ${formatShift(
-          placement.shift_start,
-          placement.shift_end,
-        )}`}
+        eyebrow={weekday}
+        title="Today’s record"
+        description={`${placement.company.name} · ${placement.student_no} · Shift ${formatShift(placement.shift_start, placement.shift_end)}`}
         actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            leadingIcon="refresh"
-            loading={refreshing}
-            onClick={() => void refresh()}
-          >
-            Refresh
-          </Button>
+          <div className="text-right">
+            <p className="text-data-lg font-medium text-ink tabular-nums">{formatClock(clock)}</p>
+            <p className="text-micro text-ink-muted">Asia/Manila</p>
+          </div>
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-start">
-        <div className="flex flex-col gap-4">
-          <Panel padded={false} className="overflow-hidden">
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line bg-surface-2/60 px-4 py-3 sm:px-5">
-              <div>
-                <p className="text-micro font-medium text-ink-muted">Manila time</p>
-                <p className="mt-0.5 font-display text-h1 leading-none tabular-nums text-ink">
-                  {formatClock(now)}
-                </p>
-              </div>
-              <div className="flex flex-col items-end gap-1.5">
-                <AttendanceStatus record={record} />
-                <p className="text-micro text-ink-muted">
-                  Shift {formatShift(placement.shift_start, placement.shift_end)}
-                </p>
-              </div>
+      {notice && <div className="mt-5"><InlineAlert tone="success">{notice}</InlineAlert></div>}
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <Panel className="overflow-hidden">
+          <SectionHeader title="Attendance" description="Recorded against the official clock. Keep this tab open during your shift." action={record ? <StatusBadge tone={statusMeta[record.status].tone}>{statusMeta[record.status].label}</StatusBadge> : undefined} />
+
+          <div className="rounded-md border border-border bg-paper px-6 py-8 text-center">
+            <p className="text-micro font-medium tracking-[0.08em] text-ink-muted uppercase">Current time</p>
+            <p className="mt-3 text-display font-semibold text-ink tabular-nums">{formatClock(clock)}</p>
+            <p className="mt-2 text-small text-ink-muted">Shift {formatShift(placement.shift_start, placement.shift_end)}{placement.clock_out_cutoff && <> · latest clock-out {placement.clock_out_cutoff.time.slice(0, 5)}</>}</p>
+          </div>
+
+          <dl className="mt-6 grid gap-4 border-t border-border pt-5 sm:grid-cols-3">
+            <div><dt className="text-micro text-ink-muted">Clock in</dt><dd className="mt-1 text-data font-medium text-ink tabular-nums">{record?.clock_in ? formatTime(record.clock_in) : '-'}</dd></div>
+            <div><dt className="text-micro text-ink-muted">Time recorded</dt><dd className="mt-1 text-data font-medium text-ink tabular-nums">{elapsedMinutes === null ? '-' : formatMinutes(elapsedMinutes)}</dd></div>
+            <div><dt className="text-micro text-ink-muted">{record?.clock_out ? 'Clock out' : 'Clock-out deadline'}</dt><dd className="mt-1 text-data font-medium text-ink tabular-nums">{(record?.clock_out ?? record?.clock_out_deadline) ? formatTime((record?.clock_out ?? record?.clock_out_deadline) as string) : '-'}</dd></div>
+          </dl>
+
+          <div className="mt-6 space-y-3 border-t border-border pt-5">
+            {actionError && <InlineAlert tone="danger">{actionError}</InlineAlert>}
+            {blockedReason && !isOpen && !isClosed && <InlineAlert tone="warning">{blockedReason}</InlineAlert>}
+            {isClosed && <InlineAlert tone={record?.status === 'missed_clock_out' ? 'warning' : 'success'}>{record?.status === 'missed_clock_out' ? 'The clock-out deadline passed. This day is recorded as missed clock-out.' : 'Attendance for this day is complete.'}</InlineAlert>}
+            <div className="grid grid-cols-2 gap-3">
+              <Button
+                size="lg"
+                fullWidth
+                leadingIcon="clock"
+                variant={clockInDisabled ? 'secondary' : 'primary'}
+                loading={actionPending && !isOpen}
+                className="disabled:border-neutral-border disabled:bg-neutral-bg disabled:text-ink-muted"
+                onClick={() => void handleClockAction()}
+                disabled={clockInDisabled}
+              >
+                Clock in
+              </Button>
+              <Button
+                size="lg"
+                fullWidth
+                leadingIcon="logout"
+                variant={clockOutDisabled ? 'secondary' : 'primary'}
+                loading={actionPending && isOpen}
+                className="disabled:border-neutral-border disabled:bg-neutral-bg disabled:text-ink-muted"
+                onClick={() => void handleClockAction()}
+                disabled={clockOutDisabled}
+              >
+                Clock out
+              </Button>
+              {attendanceLoading && <span className="text-small text-ink-muted">Loading attendance…</span>}
             </div>
+            {attendanceError && <ErrorState message={attendanceError} onRetry={() => setReloadToken((n) => n + 1)} />}
+          </div>
+        </Panel>
 
-            <div className="p-4 sm:p-5">
-              {!attendance && !loadError && (
-                <div role="status" aria-label="Loading attendance" className="flex flex-col gap-3">
-                  <Skeleton className="h-3 w-24" />
-                  <Skeleton className="h-12 w-48" />
-                  <Skeleton className="h-14 w-full" />
-                </div>
-              )}
-
-              {loadError && !attendance && (
-                <ErrorState message={loadError} onRetry={() => void refresh()} />
-              )}
-
-              {attendance && (
-                <>
-                  <div className="flex flex-wrap items-end justify-between gap-4">
-                    <div>
-                      <p className="text-small text-ink-muted">Elapsed today</p>
-                      <p className="mt-0.5 font-display text-display leading-none tabular-nums text-ink">
-                        {elapsedMinutes === null ? '—' : formatMinutes(elapsedMinutes)}
-                      </p>
-                    </div>
-                    <p className="max-w-[27ch] text-small text-ink-muted">
-                      {isOpen && record
-                        ? `Counting from ${formatTime(record.clock_in)}. Clock out before the shift window closes.`
-                        : record?.status === 'clocked_out' && record.clock_out
-                          ? `Closed at ${formatTime(record.clock_out)}. Your daily log can still be filed today.`
-                          : record?.status === 'missed_clock_out'
-                            ? `The clock-out deadline passed at ${formatTime(record.clock_out_deadline)}.`
-                            : 'No attendance has been recorded for this shift yet.'}
-                    </p>
-                  </div>
-
-                  <div className="mt-5">
-                    <Button
-                      size="lg"
-                      fullWidth
-                      className="h-14 text-body"
-                      loading={saving}
-                      leadingIcon={isOpen ? 'checkCircle' : 'clock'}
-                      onClick={() => void clock()}
-                      disabled={!isOpen && Boolean(blocked)}
-                      aria-live="polite"
-                    >
-                      {saving
-                        ? 'Recording'
-                        : isOpen
-                          ? 'Clock out'
-                          : record?.status === 'clocked_out'
-                            ? 'Day complete'
-                            : 'Clock in'}
-                    </Button>
-                  </div>
-
-                  {!isOpen && blocked && (
-                    <InlineAlert
-                      tone={
-                        blocked.includes('closed') || blocked.includes('Ask') ? 'warning' : 'info'
-                      }
-                      className="mt-3"
-                    >
-                      {blocked}
-                    </InlineAlert>
-                  )}
-
-                  {loadError && (
-                    <InlineAlert
-                      tone="danger"
-                      title="Attendance may be out of date"
-                      className="mt-3"
-                    >
-                      {loadError}{' '}
-                      <button
-                        type="button"
-                        onClick={() => void refresh()}
-                        className="font-semibold underline"
-                      >
-                        Retry
-                      </button>
-                    </InlineAlert>
-                  )}
-
-                  <div aria-live="polite" className="mt-3 flex flex-col gap-2">
-                    {notice && <InlineAlert tone="success">{notice}</InlineAlert>}
-                    {actionError && (
-                      <InlineAlert tone="danger" title="Could not record attendance">
-                        {actionError}
-                      </InlineAlert>
-                    )}
-                  </div>
-
-                  <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-4 text-small">
-                    <div>
-                      <dt className="text-micro text-ink-muted">Clock in</dt>
-                      <dd className="font-medium tabular-nums text-ink">
-                        {record ? formatTime(record.clock_in) : '—'}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-micro text-ink-muted">
-                        {record?.clock_out ? 'Clock out' : 'Clock-out deadline'}
-                      </dt>
-                      <dd className="font-medium tabular-nums text-ink">
-                        {record ? formatTime(record.clock_out ?? record.clock_out_deadline) : '—'}
-                      </dd>
-                    </div>
-                  </dl>
-                </>
-              )}
-            </div>
-          </Panel>
-
+        <div className="space-y-6">
           <Panel>
-            <SectionHeader
-              title="Placement"
-              description={`${placement.program} · ${placement.company.name}`}
-            />
-            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-small">
-              <div>
-                <dt className="text-micro text-ink-muted">Industry mentor</dt>
-                <dd className="font-medium text-ink">{placement.mentor.name}</dd>
-              </div>
-              <div>
-                <dt className="text-micro text-ink-muted">Faculty advisor</dt>
-                <dd className="font-medium text-ink">{placement.advisor.name}</dd>
-              </div>
-              <div>
-                <dt className="text-micro text-ink-muted">Shift (Asia/Manila)</dt>
-                <dd className="font-medium tabular-nums text-ink">
-                  {formatShift(placement.shift_start, placement.shift_end)}
-                </dd>
-              </div>
-              <RegisterCard hours={placement.required_hours} />
+            <SectionHeader title="Hours progress" description="Only hours approved by both mentor and advisor count toward completion." />
+            {requiredMinutes === null ? (
+              <InlineAlert tone="info">Required hours are not set yet. Approved hours are still tracked below.</InlineAlert>
+            ) : (
+              <ProgressBar label="Completion" value={approvedMinutes} max={requiredMinutes} valueLabel={`${completionPercent}%`} className="mt-3" />
+            )}
+            <dl className="mt-4 grid gap-3 text-small">
+              <div className="flex items-baseline justify-between gap-4"><dt className="text-ink-muted">Required</dt><dd className="font-medium text-ink tabular-nums">{requiredMinutes == null ? 'Not set' : formatMinutes(requiredMinutes)}</dd></div>
+              <div className="flex items-baseline justify-between gap-4"><dt className="text-ink-muted">Approved (counted)</dt><dd className="font-medium text-ink tabular-nums">{formatMinutes(approvedMinutes)}</dd></div>
+              <div className="flex items-baseline justify-between gap-4"><dt className="text-ink-muted">Awaiting approval</dt><dd className="font-medium text-ink tabular-nums">{formatMinutes(pendingMinutes)}</dd></div>
+              <div className="flex items-baseline justify-between gap-4"><dt className="text-ink-muted">Remaining</dt><dd className="font-medium text-ink tabular-nums">{remainingMinutes == null ? '—' : formatMinutes(remainingMinutes)}</dd></div>
             </dl>
-            {timeline && (
-              <>
-                <ProgressBar
-                  className="mt-4"
-                  value={timeline.percent}
-                  label="Placement timeline"
-                  valueLabel={timeline.label}
-                />
-                <p className="mt-1.5 text-micro text-ink-muted">
-                  {formatDateRange(placement.start_date, placement.end_date)}
-                </p>
-              </>
-            )}
+            <p className="mt-3 text-micro text-ink-muted">Awaiting-approval hours are shown separately and do not count until both reviews are approved.</p>
+          </Panel>
+
+          <Panel>
+            <SectionHeader title="Placement register" description="The details on file for this assignment." />
+            <dl className="divide-y divide-border/70 text-small">
+              <div className="flex items-baseline justify-between gap-4 py-2"><dt className="text-micro text-ink-muted">Company</dt><dd className="font-medium text-ink">{placement.company.name}</dd></div>
+              <div className="flex items-baseline justify-between gap-4 py-2"><dt className="text-micro text-ink-muted">Industry mentor</dt><dd className="font-medium text-ink">{placement.mentor.name}</dd></div>
+              <div className="flex items-baseline justify-between gap-4 py-2"><dt className="text-micro text-ink-muted">Faculty advisor</dt><dd className="font-medium text-ink">{placement.advisor.name}</dd></div>
+              <div className="flex items-baseline justify-between gap-4 py-2"><dt className="text-micro text-ink-muted">Required hours</dt><dd className="font-medium text-ink tabular-nums">{placement.required_hours === null ? 'Not set' : `${placement.required_hours.toLocaleString()} hours`}</dd></div>
+            </dl>
           </Panel>
         </div>
+      </div>
 
-        <div className="flex flex-col gap-4">
-          <Panel>
-            <SectionHeader
-              title="Review trail"
-              description="Your daily log is reviewed by your mentor, then your faculty advisor."
-            />
-            <div className="mt-4">
-              <ApprovalTrail stages={stages} />
+      <div className="mt-6">
+        <Panel>
+          <SectionHeader title="Daily task log" description={logContext ? `For ${formatDate(logContext.date)}. ${logContext.locked ? 'This log is locked while under review or after approval.' : 'You can edit this log until it is approved.'}` : 'A daily log becomes available once you clock in for a shift.'} action={review ? <StatusBadge tone={reviewMeta[review.status].tone}>{reviewMeta[review.status].label}</StatusBadge> : undefined} />
+
+          {!logContext ? (
+            <p className="text-small text-ink-muted">Clock in to start today’s log. The log is tied to today’s attendance record.</p>
+          ) : logContext.locked ? (
+            <div className="space-y-4">
+              {(review?.mentor.comment || review?.advisor.comment) && <div className="space-y-2">{review?.mentor.comment && <InlineAlert tone={review.mentor.status === 'rejected' ? 'danger' : 'success'} title="Mentor review">{review.mentor.comment}</InlineAlert>}{review?.advisor.comment && <InlineAlert tone={review.advisor.status === 'rejected' ? 'danger' : 'success'} title="Advisor review">{review.advisor.comment}</InlineAlert>}</div>}
+              <div className="rounded-md border border-border bg-paper px-4 py-3"><p className="text-micro font-medium tracking-[0.06em] text-ink-muted uppercase">Tasks done</p><p className="mt-2 whitespace-pre-wrap text-small text-ink">{logContext.entry?.tasks_done || 'No entry saved.'}</p></div>
+              <div className="rounded-md border border-border bg-paper px-4 py-3"><p className="text-micro font-medium tracking-[0.06em] text-ink-muted uppercase">Learnings</p><p className="mt-2 whitespace-pre-wrap text-small text-ink">{logContext.entry?.learnings || 'No entry saved.'}</p></div>
             </div>
-            {!logContext && (
-              <p className="mt-2 border-t border-line pt-3 text-small text-ink-muted">
-                The trail opens once you clock in and file today's log.
-              </p>
-            )}
-          </Panel>
-
-          <Panel>
-            <SectionHeader
-              title="Daily task log"
-              description={
-                logContext
-                  ? `Attendance date ${formatDate(`${logContext.date}T00:00:00+08:00`)}`
-                  : 'Today'
-              }
-              action={
-                logContext?.locked ? (
-                  <StatusBadge tone="success">Locked</StatusBadge>
-                ) : hasEntry ? (
-                  <StatusBadge tone="warning" icon="clock">
-                    Awaiting review
-                  </StatusBadge>
-                ) : (
-                  <StatusBadge tone="neutral" icon="pencil">
-                    Not filed
-                  </StatusBadge>
-                )
-              }
-            />
-
-            <div className="mt-4">
-              {!logContext ? (
-                <div className="flex flex-col items-center gap-2 rounded-control border border-dashed border-line px-4 py-7 text-center">
-                  <Icon name="clipboard" size={20} className="text-ink-muted" />
-                  <p className="text-small font-medium text-ink">No log open for today</p>
-                  <p className="max-w-[38ch] text-small text-ink-muted">
-                    Clock in to open today's attendance record, then write what you completed and
-                    what you learned.
-                  </p>
-                </div>
-              ) : logContext.locked ? (
-                <div className="flex flex-col gap-4">
-                  <InlineAlert tone="success" title="Reviewed by your industry mentor">
-                    This log is locked and can no longer be edited.
-                  </InlineAlert>
-                  {logContext.entry ? (
-                    <dl className="flex flex-col gap-4 text-small">
-                      <div>
-                        <dt className="text-micro font-medium text-ink-muted">Tasks completed</dt>
-                        <dd className="mt-1 whitespace-pre-wrap break-words text-ink">
-                          {logContext.entry.tasks_done}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-micro font-medium text-ink-muted">What you learned</dt>
-                        <dd className="mt-1 whitespace-pre-wrap break-words text-ink">
-                          {logContext.entry.learnings}
-                        </dd>
-                      </div>
-                    </dl>
-                  ) : (
-                    <p className="text-small text-ink-muted">
-                      No log was filed before this attendance was reviewed.
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <div key={logContext.time_log_id}>
-                  <SaveForm
-                    title={logContext.entry ? 'Save changes' : "Submit today's log"}
-                    hideHeading
-                    successMessage="Daily log saved."
-                    onSave={saveLog}
-                  >
-                    <TextAreaField
-                      label="Tasks completed"
-                      name="tasks_done"
-                      defaultValue={logContext.entry?.tasks_done ?? ''}
-                      rows={4}
-                      maxLength={5000}
-                      hint="Specific work items, tickets, or deliverables."
-                      required
-                    />
-                    <TextAreaField
-                      label="What you learned"
-                      name="learnings"
-                      defaultValue={logContext.entry?.learnings ?? ''}
-                      rows={4}
-                      maxLength={5000}
-                      hint="A skill, process, or insight from the day."
-                      required
-                    />
-                  </SaveForm>
-                </div>
-              )}
+          ) : (
+            <div className="space-y-4">
+              {(review?.status === 'mentor_rejected' || review?.status === 'advisor_rejected') && <div className="space-y-2"><InlineAlert tone="warning">This log was returned for revision. Update it and save again to resubmit for mentor review.</InlineAlert>{review?.mentor.comment && <InlineAlert tone="danger" title="Mentor comment">{review.mentor.comment}</InlineAlert>}{review?.advisor.comment && <InlineAlert tone="danger" title="Advisor comment">{review.advisor.comment}</InlineAlert>}</div>}
+              <SaveForm title="Daily log entry" hideHeading submitLabel={logContext.entry ? 'Save changes' : 'Save daily log'} successMessage={review?.status === 'mentor_rejected' || review?.status === 'advisor_rejected' ? 'Daily log resubmitted for review.' : 'Daily log saved.'} onSave={handleSaveDailyLog}>
+                <TextAreaField name="tasks_done" label="Tasks done" required rows={5} defaultValue={logContext.entry?.tasks_done} placeholder="What work did you complete during this shift?" />
+                <TextAreaField name="learnings" label="Learnings" required rows={4} defaultValue={logContext.entry?.learnings} placeholder="What did you learn, observe, or improve?" />
+              </SaveForm>
             </div>
-          </Panel>
-
-          {user.role === 'student' && !isOpen && record?.status === 'missed_clock_out' && (
-            <InlineAlert tone="warning" title="Missed clock-out">
-              Contact your industry mentor so the attendance record can be corrected. Do not clock
-              in again until the record is resolved.
-            </InlineAlert>
           )}
-        </div>
+        </Panel>
       </div>
     </div>
   );

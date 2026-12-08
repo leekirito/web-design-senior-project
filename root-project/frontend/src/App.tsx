@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+﻿import { useCallback, useEffect, useState } from 'react';
 import { apiRequest, clearToken, errorText, getToken } from './lib/api';
 import { auth, type AuthUser } from './lib/auth';
 import type { Placement, SectionId } from './lib/types';
@@ -7,6 +7,8 @@ import { AuthScreen } from './screens/AuthScreen';
 import { AdminSetupScreen } from './screens/AdminSetupScreen';
 import { DocumentsScreen } from './screens/DocumentsScreen';
 import { PlacementsScreen } from './screens/PlacementsScreen';
+import { ReviewsScreen } from './screens/ReviewsScreen';
+import { StudentHistoryScreen } from './screens/StudentHistoryScreen';
 import { StudentTodayScreen } from './screens/StudentTodayScreen';
 import { BrandMark } from './components/Brand';
 import { Button, Spinner } from './components/Button';
@@ -22,184 +24,151 @@ function App() {
   const [isCheckingSession, setIsCheckingSession] = useState(() => getToken() !== null);
   const [section, setSection] = useState<SectionId>('today');
 
-  const [placements, setPlacements] = useState<Placement[] | null>(null);
+  const [placements, setPlacements] = useState<Placement[]>([]);
   const [placementsLoading, setPlacementsLoading] = useState(false);
-  const [placementsError, setPlacementsError] = useState<string | null>(null);
+  const [placementsError, setPlacementsError] = useState('');
 
-  const loadPlacements = useCallback(async (targetUser: AuthUser | null) => {
-    if (!targetUser || targetUser.role === 'unassigned') {
-      setPlacements(null);
-      setPlacementsLoading(false);
-      return;
-    }
-
+  const loadPlacements = useCallback(async (signal?: AbortSignal) => {
     setPlacementsLoading(true);
+    setPlacementsError('');
     try {
-      setPlacements(await apiRequest<Placement[]>('/placements'));
-      setPlacementsError(null);
-    } catch (failure) {
-      setPlacementsError(errorText(failure));
+      const data = await apiRequest<Placement[]>('/placements', { signal });
+      if (!signal?.aborted) setPlacements(data);
+    } catch (error) {
+      if (!signal?.aborted) setPlacementsError(errorText(error));
     } finally {
-      setPlacementsLoading(false);
+      if (!signal?.aborted) setPlacementsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (!getToken()) {
-      return;
-    }
-
-    let active = true;
+    if (getToken() === null) return;
+    const controller = new AbortController();
 
     void auth
       .me()
-      .then((currentUser) => {
-        if (active) {
-          setUser(currentUser);
-          setSection(sectionFor(currentUser));
-          void loadPlacements(currentUser);
-        }
+      .then((currentUser: AuthUser) => {
+        if (controller.signal.aborted) return;
+        setUser(currentUser);
+        setSection(sectionFor(currentUser));
       })
       .catch(() => {
-        if (active) clearToken();
+        if (controller.signal.aborted) return;
+        clearToken();
+        setUser(null);
       })
       .finally(() => {
-        if (active) setIsCheckingSession(false);
+        if (!controller.signal.aborted) setIsCheckingSession(false);
       });
 
-    return () => {
-      active = false;
-    };
-  }, [loadPlacements]);
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
-    document.title = user ? `OJT Manager · ${section}` : 'OJT Manager · Records office';
-  }, [section, user]);
-
-  function handleAuthenticated(nextUser: AuthUser) {
-    setUser(nextUser);
-    setSection(sectionFor(nextUser));
-    void loadPlacements(nextUser);
-  }
-
-  function updatePlacement(updated: Placement) {
-    setPlacements((current) => {
-      const records = current ?? [];
-      return records.some((record) => record.id === updated.id)
-        ? records.map((record) => (record.id === updated.id ? updated : record))
-        : [...records, updated];
-    });
-    setPlacementsError(null);
-  }
+    if (!user || user.role === 'unassigned') return;
+    const controller = new AbortController();
+    void loadPlacements(controller.signal);
+    return () => controller.abort();
+  }, [user, loadPlacements]);
 
   async function handleLogout() {
-    await auth.logout().catch(() => undefined);
-    clearToken();
-    setUser(null);
-    setSection('today');
-    setPlacements(null);
-    setPlacementsLoading(false);
-    setPlacementsError(null);
+    try {
+      await auth.logout();
+    } finally {
+      clearToken();
+      setUser(null);
+      setPlacements([]);
+      setSection('today');
+    }
+  }
+
+  function handleAuthenticated(currentUser: AuthUser) {
+    setUser(currentUser);
+    setSection(sectionFor(currentUser));
   }
 
   if (isCheckingSession) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-paper px-4">
-        <div
-          role="status"
-          aria-label="Restoring session"
-          className="flex flex-col items-center gap-4"
-        >
-          <BrandMark tone="ink" />
-          <p className="font-display text-h2 text-ink">Opening your record</p>
-          <Spinner className="text-primary" />
+      <div className="flex min-h-screen items-center justify-center bg-paper px-6">
+        <div className="flex items-center gap-3 text-small text-ink-muted">
+          <Spinner />
+          <span>Opening your record…</span>
         </div>
       </div>
     );
   }
 
-  if (!user) {
+  if (user === null) {
     return <AuthScreen onAuthenticated={handleAuthenticated} />;
   }
 
-  const placement = placements?.[0] ?? null;
-
-  let content;
-  if (user.role === 'unassigned') {
-    content = (
-      <div className="flex flex-col gap-5">
-        <PageHeader
-          title="Account awaiting assignment"
-          description={`Signed in as ${user.email}.`}
-        />
-        <Panel>
-          <EmptyState
-            icon="shieldCheck"
-            title="Your role is not assigned yet"
-            description="Ask your OJT administrator to assign you as a student or supervisor. Once assigned, your placement, attendance, and documents will open here."
-            action={
-              <Button variant="secondary" onClick={() => void handleLogout()}>
-                Log out
-              </Button>
-            }
-          />
-        </Panel>
-      </div>
-    );
-  } else if (section === 'today' && user.role === 'student') {
-    content = (
-      <StudentTodayScreen
-        user={user}
-        placement={placement}
-        placementsLoading={placementsLoading}
-        placementsError={placementsError}
-        onRetryPlacements={() => void loadPlacements(user)}
-      />
-    );
-  } else if (section === 'documents') {
-    content = (
-      <DocumentsScreen
-        user={user}
-        canUpload={user.role === 'student' && placement !== null}
-        uploadBlockedReason={
-          user.role === 'student' && placement === null
-            ? 'A placement must be assigned before you can upload a weekly report or milestone PDF. Ask your OJT administrator.'
-            : undefined
-        }
-      />
-    );
-  } else if (section === 'setup' && user.role === 'admin') {
-    content = (
-      <AdminSetupScreen
-        placements={placements}
-        placementsLoading={placementsLoading}
-        placementsError={placementsError}
-        onRetryPlacements={() => void loadPlacements(user)}
-        onPlacementChange={updatePlacement}
-      />
-    );
-  } else {
-    content = (
-      <PlacementsScreen
-        user={user}
-        placements={placements}
-        loading={placementsLoading}
-        error={placementsError}
-        onRetry={() => void loadPlacements(user)}
-        onPlacementChange={updatePlacement}
-        onOpenSetup={user.role === 'admin' ? () => setSection('setup') : undefined}
-      />
-    );
-  }
+  const placement = placements[0] ?? null;
+  const canUpload = user.role === 'student' && placement !== null;
+  const uploadBlockedReason =
+    user.role === 'student' && !placementsLoading && placement === null
+      ? 'A document can be attached once the OJT administrator records your placement.'
+      : undefined;
 
   return (
-    <AppShell
-      user={user}
-      section={section}
-      onNavigate={setSection}
-      onLogout={() => void handleLogout()}
-    >
-      {content}
+    <AppShell user={user} section={section} onNavigate={setSection} onLogout={() => void handleLogout()}>
+      {section === 'today' && (
+        user.role === 'student' ? (
+          <StudentTodayScreen placement={placement} isLoading={placementsLoading} error={placementsError} />
+        ) : user.role === 'unassigned' ? (
+          <div className="mx-auto max-w-4xl">
+            <PageHeader eyebrow="OJT record" title="Account recorded" description="Your sign-in works. An OJT administrator still needs to place your account." />
+            <div className="mt-6 grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
+              <Panel className="flex items-center justify-center">
+                <div className="text-center">
+                  <BrandMark className="mx-auto" />
+                  <p className="mt-4 font-display text-h2 text-ink">OJT Manager</p>
+                  <p className="mt-1 text-micro text-ink-muted">Records office</p>
+                </div>
+              </Panel>
+              <Panel>
+                <EmptyState icon="users" title="Waiting for placement" description="Nothing more is needed from you right now. Once the administrator assigns your role or placement, your record will open here. You can sign out and come back later." action={<Button variant="secondary" onClick={() => void handleLogout()}>Sign out</Button>} />
+              </Panel>
+            </div>
+          </div>
+        ) : (
+          <div className="mx-auto max-w-4xl">
+            <PageHeader eyebrow="OJT record" title="Today" description="The daily attendance record is kept by students." />
+            <div className="mt-6">
+              <EmptyState icon="clock" title="No daily record for this role" description="Use Placements to review student records and hours, or Documents for submitted files." action={<Button variant="secondary" onClick={() => setSection('placements')}>Go to placements</Button>} />
+            </div>
+          </div>
+        )
+      )}
+
+      {section === 'history' && user.role === 'student' && <StudentHistoryScreen />}
+
+      {section === 'placements' && (
+        <PlacementsScreen
+          user={user}
+          placements={placements}
+          loading={placementsLoading}
+          error={placementsError}
+          onRetry={() => void loadPlacements()}
+          onOpenSetup={user.role === 'admin' ? () => setSection('setup') : undefined}
+          onPlacementChange={(placement) => setPlacements((list) => list.map((item) => (item.id === placement.id ? placement : item)))}
+        />
+      )}
+
+      {section === 'reviews' && user.role === 'supervisor' && <ReviewsScreen user={user} />}
+
+      {section === 'documents' && (
+        <DocumentsScreen user={user} canUpload={canUpload} uploadBlockedReason={uploadBlockedReason} />
+      )}
+
+      {section === 'setup' && user.role === 'admin' && (
+        <AdminSetupScreen
+          placements={placements}
+          placementsLoading={placementsLoading}
+          placementsError={placementsError}
+          onRetryPlacements={() => void loadPlacements()}
+          onPlacementChange={(placement) => setPlacements((list) => list.some((i) => i.id === placement.id) ? list.map((i) => (i.id === placement.id ? placement : i)) : [...list, placement])}
+        />
+      )}
     </AppShell>
   );
 }

@@ -8,18 +8,26 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['placement_id', 'student_id', 'log_date', 'clock_in', 'clock_out_deadline', 'clock_out', 'minutes', 'status'])]
+#[Fillable([
+    'placement_id', 'student_id', 'log_date', 'clock_in', 'clock_out_deadline', 'clock_out', 'minutes', 'status',
+    'mentor_reviewed_at', 'mentor_review_status', 'mentor_reviewed_by', 'mentor_approved_minutes', 'mentor_review_comment',
+    'advisor_review_status', 'advisor_reviewed_by', 'advisor_reviewed_at', 'advisor_approved_minutes', 'advisor_review_comment',
+])]
 class TimeLog extends Model
 {
     use HasFactory;
 
     public const CLOCKED_IN = 'clocked_in';
-
     public const CLOCKED_OUT = 'clocked_out';
-
     public const MISSED_CLOCK_OUT = 'missed_clock_out';
+
+    public const REVIEW_PENDING = 'pending';
+    public const REVIEW_APPROVED = 'approved';
+    public const REVIEW_REJECTED = 'rejected';
 
     protected $attributes = ['status' => self::CLOCKED_IN];
 
@@ -30,18 +38,118 @@ class TimeLog extends Model
             'clock_out_deadline' => 'immutable_datetime',
             'clock_out' => 'immutable_datetime',
             'mentor_reviewed_at' => 'immutable_datetime',
+            'advisor_reviewed_at' => 'immutable_datetime',
             'minutes' => 'integer',
+            'mentor_approved_minutes' => 'integer',
+            'advisor_approved_minutes' => 'integer',
         ];
     }
 
-    public function dailyLog(): HasOne
+    public function dailyLog(): HasOne { return $this->hasOne(DailyLog::class); }
+    public function placement(): BelongsTo { return $this->belongsTo(Placement::class); }
+    public function student(): BelongsTo { return $this->belongsTo(User::class, 'student_id'); }
+    public function mentorReviewer(): BelongsTo { return $this->belongsTo(User::class, 'mentor_reviewed_by'); }
+    public function advisorReviewer(): BelongsTo { return $this->belongsTo(User::class, 'advisor_reviewed_by'); }
+    public function reviewDecisions(): HasMany { return $this->hasMany(DailyLogReviewDecision::class)->latest('id'); }
+
+    public function hasSubmittedDailyLog(): bool
     {
-        return $this->hasOne(DailyLog::class);
+        if ($this->relationLoaded('dailyLog')) {
+            return $this->dailyLog !== null;
+        }
+        return $this->dailyLog()->exists();
     }
+
+    public function isMentorApproved(): bool { return $this->mentor_review_status === self::REVIEW_APPROVED; }
+    public function isFullyApproved(): bool { return $this->mentor_review_status === self::REVIEW_APPROVED && $this->advisor_review_status === self::REVIEW_APPROVED; }
+    public function isReturnedForRevision(): bool { return $this->mentor_review_status === self::REVIEW_REJECTED || $this->advisor_review_status === self::REVIEW_REJECTED; }
 
     public function isDailyLogLocked(): bool
     {
-        return $this->mentor_reviewed_at !== null;
+        if (! $this->hasSubmittedDailyLog()) {
+            return false;
+        }
+        if ($this->isReturnedForRevision()) {
+            return false;
+        }
+        // Backward compat: mentor_reviewed_at set without explicit status means reviewed/locked.
+        if ($this->mentor_reviewed_at !== null && $this->mentor_review_status === null && $this->advisor_review_status === null) {
+            return true;
+        }
+        return $this->mentor_review_status === self::REVIEW_APPROVED
+            || $this->mentor_review_status === self::REVIEW_PENDING
+            || $this->advisor_review_status === self::REVIEW_PENDING
+            || $this->advisor_review_status === self::REVIEW_APPROVED
+            || $this->isFullyApproved();
+    }
+
+    public function canMentorReview(): bool
+    {
+        return $this->hasSubmittedDailyLog()
+            && $this->minutes !== null
+            && $this->clock_out !== null
+            && $this->mentor_review_status !== self::REVIEW_APPROVED
+            && $this->advisor_review_status === null
+            && $this->mentor_review_status !== self::REVIEW_REJECTED;
+    }
+
+    public function canAdvisorReview(): bool
+    {
+        return $this->hasSubmittedDailyLog()
+            && $this->minutes !== null
+            && $this->isMentorApproved()
+            && $this->advisor_review_status !== self::REVIEW_APPROVED
+            && $this->advisor_review_status !== self::REVIEW_REJECTED;
+    }
+
+    public function reviewStatus(): string
+    {
+        if (! $this->hasSubmittedDailyLog()) {
+            return 'not_submitted';
+        }
+        if ($this->isFullyApproved()) {
+            return 'approved';
+        }
+        if ($this->advisor_review_status === self::REVIEW_REJECTED) {
+            return 'advisor_rejected';
+        }
+        if ($this->isMentorApproved()) {
+            return 'pending_advisor';
+        }
+        if ($this->mentor_review_status === self::REVIEW_REJECTED) {
+            return 'mentor_rejected';
+        }
+        if ($this->mentor_reviewed_at !== null && $this->mentor_review_status === null) {
+            return 'pending_advisor';
+        }
+        return 'pending_mentor';
+    }
+
+    public function reviewPayload(): array
+    {
+        $mentorStatus = $this->mentor_review_status;
+        if ($mentorStatus === null && $this->hasSubmittedDailyLog()) {
+            $mentorStatus = $this->mentor_reviewed_at !== null ? self::REVIEW_APPROVED : self::REVIEW_PENDING;
+        }
+        return [
+            'status' => $this->reviewStatus(),
+            'rendered_minutes' => $this->minutes,
+            'fully_approved_minutes' => $this->isFullyApproved() ? $this->advisor_approved_minutes : null,
+            'mentor' => [
+                'status' => $mentorStatus,
+                'reviewed_at' => $this->mentor_reviewed_at?->toIso8601String(),
+                'reviewer_name' => $this->mentorReviewer?->name,
+                'approved_minutes' => $this->mentor_approved_minutes,
+                'comment' => $this->mentor_review_comment,
+            ],
+            'advisor' => [
+                'status' => $this->advisor_review_status,
+                'reviewed_at' => $this->advisor_reviewed_at?->toIso8601String(),
+                'reviewer_name' => $this->advisorReviewer?->name,
+                'approved_minutes' => $this->advisor_approved_minutes,
+                'comment' => $this->advisor_review_comment,
+            ],
+        ];
     }
 
     public function statusAt(CarbonImmutable $now): string

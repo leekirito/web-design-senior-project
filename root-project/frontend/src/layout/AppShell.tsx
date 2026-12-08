@@ -20,6 +20,7 @@ const navigation: Record<AuthUser['role'], NavItem[]> = {
   ],
   supervisor: [
     { id: 'placements', label: 'Placements', icon: 'briefcase' },
+    { id: 'reviews', label: 'Reviews', icon: 'checkCircle' },
     { id: 'documents', label: 'Documents', icon: 'file' },
   ],
   admin: [

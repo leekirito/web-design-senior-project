@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Document;
 use App\Models\Placement;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,10 +19,14 @@ class DocumentController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+        $documents = $this->visibleDocuments($request)
+            ->with(['placement.student:id,name', 'reviewer:id,name'])
+            ->latest('id')
+            ->get();
+
         return response()->json([
             'max_file_kb' => config('ojt.max_file_kb'),
-            'documents' => $this->visibleDocuments($request)->with('placement.student:id,name')
-                ->latest('id')->get(),
+            'documents' => $documents->map(fn (Document $document) => $this->payload($document)),
         ]);
     }
 
@@ -59,6 +64,7 @@ class DocumentController extends Controller
             'mime' => 'application/pdf',
             'size' => strlen($contents),
             'sha256' => hash('sha256', $contents),
+            'review_status' => Document::STATUS_SUBMITTED,
         ]);
 
         $disk = Storage::disk('ojt_documents');
@@ -72,7 +78,37 @@ class DocumentController extends Controller
             abort(503, 'The PDF could not be saved. Try again.');
         }
 
-        return response()->json($document, 201);
+        $document->load(['placement.student:id,name', 'reviewer:id,name']);
+
+        return response()->json($this->payload($document), 201);
+    }
+
+    public function review(Request $request, Document $document): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless(in_array($user->role, ['admin', 'supervisor'], true), 403);
+
+        $record = $this->visibleDocuments($request)->with(['placement.student:id,name', 'reviewer:id,name'])->findOrFail($document->id);
+        $validated = $request->validate([
+            'review_status' => ['required', 'in:approved,rejected'],
+            'review_comment' => ['nullable', 'string', 'max:2000', 'required_if:review_status,rejected'],
+        ]);
+
+        $comment = trim((string) ($validated['review_comment'] ?? ''));
+        if ($validated['review_status'] === Document::STATUS_REJECTED && $comment === '') {
+            throw ValidationException::withMessages(['review_comment' => 'A comment is required when rejecting a document.']);
+        }
+
+        $record->forceFill([
+            'review_status' => $validated['review_status'],
+            'review_comment' => $comment === '' ? null : $comment,
+            'reviewed_by' => $user->id,
+            'reviewed_at' => CarbonImmutable::now('UTC')->startOfSecond(),
+        ])->save();
+
+        $record->load(['placement.student:id,name', 'reviewer:id,name']);
+
+        return response()->json(['document' => $this->payload($record)]);
     }
 
     public function download(Request $request, int $document): StreamedResponse
@@ -92,6 +128,27 @@ class DocumentController extends Controller
     private function visibleDocuments(Request $request): Builder
     {
         return Document::query()->whereHas('placement', fn (Builder $query) => $query->visibleTo($request->user()));
+    }
+
+    private function payload(Document $document): array
+    {
+        return [
+            'id' => $document->id,
+            'original_name' => $document->original_name,
+            'type' => $document->type,
+            'size' => $document->size,
+            'created_at' => $document->created_at?->toIso8601String(),
+            'review_status' => $document->review_status ?? Document::STATUS_SUBMITTED,
+            'review_comment' => $document->review_comment,
+            'reviewed_at' => $document->reviewed_at?->toIso8601String(),
+            'reviewer' => $document->reviewer ? ['id' => $document->reviewer->id, 'name' => $document->reviewer->name] : null,
+            'placement' => $document->placement ? [
+                'student' => $document->placement->student ? [
+                    'id' => $document->placement->student->id,
+                    'name' => $document->placement->student->name,
+                ] : null,
+            ] : null,
+        ];
     }
 
     private function hasPdfStructure(string $contents): bool

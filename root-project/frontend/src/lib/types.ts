@@ -1,4 +1,4 @@
-import type { AuthUser } from './auth';
+﻿import type { AuthUser } from './auth';
 
 export interface NamedRecord {
   id: number;
@@ -37,17 +37,71 @@ export interface DailyLogEntry {
   learnings: string;
 }
 
+export type ReviewStatus = 'not_submitted' | 'pending_mentor' | 'mentor_rejected' | 'pending_advisor' | 'advisor_rejected' | 'approved';
+
+export interface ReviewStepState {
+  status: 'pending' | 'approved' | 'rejected' | null;
+  reviewed_at: string | null;
+  reviewer_name: string | null;
+  approved_minutes: number | null;
+  comment: string | null;
+}
+
+export interface DailyLogReview {
+  status: ReviewStatus;
+  rendered_minutes: number | null;
+  fully_approved_minutes: number | null;
+  mentor: ReviewStepState;
+  advisor: ReviewStepState;
+}
+
 export interface DailyLogContext {
   time_log_id: number;
   date: string;
   locked: boolean;
   entry: DailyLogEntry | null;
+  review?: DailyLogReview;
+  rendered_minutes?: number | null;
+}
+
+export interface HoursSummary {
+  required_minutes: number | null;
+  approved_minutes: number;
+  pending_approval_minutes: number;
+  completion_percent: number | null;
 }
 
 export interface AttendanceState {
   record: AttendanceRecord | null;
   clock_in_blocked_reason: string | null;
   daily_log: DailyLogContext | null;
+  hours_summary?: HoursSummary;
+}
+
+export interface ReviewQueueItem {
+  id: number;
+  date: string;
+  minutes: number | null;
+  status: string;
+  student: NamedRecord | null;
+  company: NamedRecord | null;
+  placement_id: number;
+  daily_log: { tasks_done: string; learnings: string } | null;
+  review: DailyLogReview;
+  can_review_as_mentor: boolean;
+  can_review_as_advisor: boolean;
+}
+
+export interface DailyLogHistoryItem {
+  id: number;
+  date: string;
+  minutes: number | null;
+  status: string;
+  student: NamedRecord | null;
+  company: NamedRecord | null;
+  placement_id: number;
+  daily_log: { tasks_done: string; learnings: string } | null;
+  review: DailyLogReview;
 }
 
 export interface OjtDocument {
@@ -56,7 +110,11 @@ export interface OjtDocument {
   type: 'weekly_report' | 'milestone';
   size: number;
   created_at: string;
-  placement?: { student: NamedRecord };
+  review_status: 'submitted' | 'approved' | 'rejected';
+  review_comment: string | null;
+  reviewed_at: string | null;
+  reviewer: NamedRecord | null;
+  placement?: { student: NamedRecord | null };
 }
 
 export interface DocumentList {
@@ -64,7 +122,9 @@ export interface DocumentList {
   documents: OjtDocument[];
 }
 
-export interface Company extends NamedRecord {
+export interface Company {
+  id: number;
+  name: string;
   address: string | null;
   contact: string | null;
 }
@@ -75,4 +135,4 @@ export interface Setup {
   unassigned: AuthUser[];
 }
 
-export type SectionId = 'today' | 'placements' | 'documents' | 'setup';
+export type SectionId = 'today' | 'history' | 'placements' | 'documents' | 'setup' | 'reviews';

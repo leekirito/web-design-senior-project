@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+﻿import type { ReactNode } from 'react';
 import { cn } from '../lib/cn';
 import { EmptyState, ErrorState, Skeleton } from './Feedback';
 
@@ -31,6 +31,7 @@ export interface DataTableProps<T> {
   mobileTitle?: (row: T) => ReactNode;
   actions?: (row: T) => ReactNode;
   actionsHeader?: string;
+  onRowClick?: (row: T) => void;
 }
 
 export function DataTable<T>({
@@ -46,6 +47,7 @@ export function DataTable<T>({
   mobileTitle,
   actions,
   actionsHeader = 'Actions',
+  onRowClick,
 }: DataTableProps<T>) {
   if (error) {
     return <ErrorState message={error} onRetry={onRetry} />;
@@ -96,36 +98,39 @@ export function DataTable<T>({
                 )}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-line/80">
               {loading
-                ? Array.from({ length: skeletonRows }, (_, rowIndex) => (
-                    <tr key={rowIndex} className="border-t border-line">
+                ? Array.from({ length: skeletonRows }, (_, index) => (
+                    <tr key={`skeleton-${index}`}>
                       {columns.map((column) => (
                         <td
                           key={column.key}
                           className={cn(
-                            'px-4 py-3',
+                            'px-4 py-3 align-middle',
                             column.hideBelow && hideClasses[column.hideBelow],
+                            column.className,
                           )}
                         >
-                          <Skeleton className="h-3.5 w-full max-w-32" />
+                          <Skeleton
+                            className={cn('h-4', column.align === 'right' ? 'ml-auto w-14' : 'w-28')}
+                          />
                         </td>
                       ))}
                       {actions && (
-                        <td className="px-4 py-3">
-                          <Skeleton className="ml-auto h-8 w-16" />
+                        <td className="px-4 py-3 text-right align-middle">
+                          <Skeleton className="ml-auto h-8 w-24" />
                         </td>
                       )}
                     </tr>
                   ))
                 : rows.map((row) => (
-                    <tr key={rowKey(row)} className="border-t border-line hover:bg-surface-2/70">
+                    <tr key={rowKey(row)} className={cn(onRowClick ? 'cursor-pointer hover:bg-surface-2/60' : 'hover:bg-surface-2/60')} onClick={onRowClick ? () => onRowClick(row) : undefined}>
                       {columns.map((column) => (
                         <td
                           key={column.key}
                           className={cn(
                             'px-4 py-3 align-middle text-ink',
-                            column.align === 'right' && 'text-right tabular-nums',
+                            column.align === 'right' ? 'text-right' : 'text-left',
                             column.hideBelow && hideClasses[column.hideBelow],
                             column.className,
                           )}
@@ -133,7 +138,9 @@ export function DataTable<T>({
                           {column.cell(row)}
                         </td>
                       ))}
-                      {actions && <td className="px-4 py-3 text-right">{actions(row)}</td>}
+                      {actions && (
+                        <td className="px-4 py-3 text-right align-middle">{actions(row)}</td>
+                      )}
                     </tr>
                   ))}
             </tbody>
@@ -141,43 +148,38 @@ export function DataTable<T>({
         </div>
       </div>
 
-      <div className="flex flex-col gap-2 md:hidden">
+      <div className="grid gap-3 md:hidden">
         {loading
           ? Array.from({ length: skeletonRows }, (_, index) => (
-              <div key={index} className="rounded-panel border border-line bg-surface p-4">
-                <Skeleton className="h-4 w-1/2" />
-                <div className="mt-4 flex flex-col gap-2">
-                  <Skeleton className="h-3 w-full" />
-                  <Skeleton className="h-3 w-4/5" />
-                  <Skeleton className="h-3 w-3/5" />
-                </div>
+              <div key={`mobile-skeleton-${index}`} className="rounded-panel border border-line bg-surface p-4">
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="mt-3 h-3.5 w-full" />
+                <Skeleton className="mt-2 h-3.5 w-4/5" />
               </div>
             ))
-          : rows.map((row) => (
-              <article
-                key={rowKey(row)}
-                className="rounded-panel border border-line bg-surface p-4"
-              >
-                {mobileTitle && (
-                  <div className="mb-3 text-h3 font-semibold text-ink">{mobileTitle(row)}</div>
-                )}
-                <dl className="flex flex-col gap-2">
-                  {columns
-                    .filter((column) => column.mobile !== false)
-                    .map((column) => (
-                      <div key={column.key} className="flex items-start justify-between gap-4">
-                        <dt className="shrink-0 text-micro font-medium text-ink-muted">
-                          {column.header}
-                        </dt>
-                        <dd className="min-w-0 text-right text-small text-ink">
-                          {column.cell(row)}
-                        </dd>
+          : rows.map((row) => {
+              const primary = mobileTitle ? mobileTitle(row) : columns[0]?.cell(row);
+              const detailColumns = mobileTitle ? columns : columns.slice(1);
+
+              return (
+                <article key={rowKey(row)} className="rounded-panel border border-line bg-surface p-4" onClick={onRowClick ? () => onRowClick(row) : undefined}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-small font-semibold text-ink">{primary}</div>
+                    </div>
+                    {actions && <div className="shrink-0">{actions(row)}</div>}
+                  </div>
+                  <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-line pt-3">
+                    {detailColumns.map((column) => (
+                      <div key={column.key} className="min-w-0">
+                        <dt className="text-micro text-ink-muted">{column.header}</dt>
+                        <dd className="mt-0.5 truncate text-small text-ink">{column.cell(row)}</dd>
                       </div>
                     ))}
-                </dl>
-                {actions && <div className="mt-3 border-t border-line pt-3">{actions(row)}</div>}
-              </article>
-            ))}
+                  </dl>
+                </article>
+              );
+            })}
       </div>
     </div>
   );
