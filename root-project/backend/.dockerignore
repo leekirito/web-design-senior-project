@@ -1,0 +1,33 @@
+# Version control and local-only files
+.git
+.gitignore
+.agents
+.claude
+.mcp.json
+boost.json
+opencode.json
+CLAUDE.md
+AGENTS.md
+
+# Secrets and local machines
+.env
+.env.*
+!.env.example
+*.sqlite
+database/*.sqlite
+
+# Installed dependencies (rebuilt inside the image)
+vendor
+node_modules
+
+# Test suite and tooling are not needed at runtime
+tests
+phpunit.xml
+.phpunit.result.cache
+
+# Local runtime output (the image recreates these directories)
+storage/logs/*
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+bootstrap/cache/*.php

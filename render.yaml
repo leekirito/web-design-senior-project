@@ -1,0 +1,62 @@
+# Render Blueprint for the OJT records app (all resources on the free tier).
+# Docs: https://render.com/docs/blueprint-spec
+#
+# If a name below is already taken, the generated onrender.com URLs may differ.
+# If that happens, update APP_URL, CORS_ALLOWED_ORIGINS and VITE_API_BASE_URL
+# to the real URLs and push again.
+databases:
+  - name: ojt-db
+    plan: free
+    region: singapore
+    ipAllowList: [] # Private network only: no connections from the public internet.
+
+services:
+  - type: web
+    name: ojt-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: root-project/backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_NAME
+        value: "Web Design Senior Project"
+      - key: APP_ENV
+        value: "production"
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_KEY
+        sync: false # Paste the output of: php artisan key:generate --show
+      - key: APP_URL
+        value: "https://ojt-api.onrender.com"
+      - key: DB_CONNECTION
+        value: "pgsql"
+      - key: DB_URL
+        fromDatabase:
+          name: ojt-db
+          property: connectionString
+      - key: CORS_ALLOWED_ORIGINS
+        value: "https://ojt-web.onrender.com"
+      - key: LOG_CHANNEL
+        value: "stderr"
+      - key: LOG_LEVEL
+        value: "warning"
+      - key: SESSION_DRIVER
+        value: "file"
+      - key: OJT_MAX_FILE_KB
+        value: "5120"
+
+  - type: web
+    name: ojt-web
+    runtime: static
+    rootDir: root-project/frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      # Render auto-installs dependencies unless this is set, and the build
+      # command already does a deterministic `npm ci`.
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
+      - key: VITE_API_BASE_URL
+        value: "https://ojt-api.onrender.com/api"
