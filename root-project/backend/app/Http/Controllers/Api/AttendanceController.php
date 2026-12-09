@@ -46,11 +46,12 @@ class AttendanceController extends Controller
     {
         $placement = $this->studentPlacement($request);
         $student = $request->user();
-        $now = CarbonImmutable::now('UTC')->startOfSecond();
-        $localNow = $now->setTimezone(Placement::SHIFT_TIMEZONE);
-        $deadline = $this->deadline($placement, $localNow);
 
-        return DB::transaction(function () use ($placement, $student, $now, $localNow, $deadline): JsonResponse {
+        return DB::transaction(function () use ($placement, $student): JsonResponse {
+            $placement = Placement::query()->visibleTo($student)->lockForUpdate()->findOrFail($placement->id);
+            $now = CarbonImmutable::now('UTC')->startOfSecond();
+            $localNow = $now->setTimezone(Placement::SHIFT_TIMEZONE);
+            $deadline = $this->deadline($placement, $localNow);
             $this->markExpiredForPlacement($placement, $now);
             $latest = $this->latestLog($placement, true);
             $blocked = $this->clockInBlockedReason($placement, $latest, $localNow, $deadline);
@@ -74,19 +75,17 @@ class AttendanceController extends Controller
         $student = $request->user();
         abort_unless($student->role === 'student', 403);
 
-        $now = CarbonImmutable::now('UTC')->startOfSecond();
-
-        return DB::transaction(function () use ($student, $timeLog, $now): JsonResponse {
+        return DB::transaction(function () use ($student, $timeLog): JsonResponse {
             $log = TimeLog::query()->where('student_id', $student->id)->lockForUpdate()->findOrFail($timeLog);
-            $this->markExpiredForPlacement($this->studentPlacement(request()), $now);
-            $log->refresh();
+            $now = CarbonImmutable::now('UTC')->startOfSecond();
 
             if ($log->status === TimeLog::CLOCKED_IN && $now->gt($log->clock_out_deadline)) {
                 $log->update(['status' => TimeLog::MISSED_CLOCK_OUT]);
-                $log->refresh();
             }
 
-            abort_if($log->status === TimeLog::MISSED_CLOCK_OUT, 409, 'The clock-out deadline has passed. This day has been marked as missed clock-out.');
+            if ($log->status === TimeLog::MISSED_CLOCK_OUT) {
+                return response()->json(['message' => 'The clock-out deadline has passed. This day has been marked as missed clock-out.'], 409);
+            }
             if ($log->status === TimeLog::CLOCKED_OUT || $log->clock_out !== null) {
                 return response()->json($this->record($log->refresh(), $now));
             }
@@ -111,7 +110,7 @@ class AttendanceController extends Controller
 
     private function latestLog(Placement $placement, bool $locked = false): ?TimeLog
     {
-        $query = TimeLog::query()->where('placement_id', $placement->id)->latest('clock_in')->latest('id');
+        $query = $placement->timeLogs()->latest('log_date')->latest('id');
 
         return $locked ? $query->lockForUpdate()->first() : $query->first();
     }
@@ -130,18 +129,15 @@ class AttendanceController extends Controller
             return null;
         }
 
-        [$hour, $minute] = explode(':', (string) $cutoff['time']);
+        $date = $localNow->startOfDay();
+        $deadline = $date->addDays($cutoff['days_after_shift_start'])->setTimeFromTimeString($cutoff['time']);
+        $start = $date->setTimeFromTimeString($placement->shift_start);
+        $previous = $deadline->subDay();
+        if ($placement->shift_end < $placement->shift_start && $localNow->lt($start) && $localNow->lte($previous)) {
+            return $previous->utc();
+        }
 
-        $start = $placement->shift_start ? CarbonImmutable::createFromTimeString(
-            $localNow->toDateString().' '.$placement->shift_start,
-            Placement::SHIFT_TIMEZONE,
-        ) : null;
-        $daysAfterStart = (int) $cutoff['days_after_shift_start'];
-        $base = $start !== null && $localNow->lt($start) && $daysAfterStart > 0
-            ? $localNow->subDay()
-            : $localNow;
-
-        return $base->startOfDay()->addDays($daysAfterStart)->setTime((int) $hour, (int) $minute)->utc();
+        return $deadline->utc();
     }
 
     private function clockInBlockedReason(
@@ -181,22 +177,9 @@ class AttendanceController extends Controller
 
     private function summary(Placement $placement): array
     {
-        $logs = TimeLog::query()
-            ->where('placement_id', $placement->id)
-            ->whereNotNull('minutes')
-            ->whereHas('dailyLog')
-            ->get(['minutes', 'mentor_review_status', 'advisor_review_status', 'advisor_approved_minutes']);
-
-        $approvedMinutes = 0;
-        $pendingMinutes = 0;
-        foreach ($logs as $log) {
-            $fully = $log->mentor_review_status === TimeLog::REVIEW_APPROVED && $log->advisor_review_status === TimeLog::REVIEW_APPROVED;
-            if ($fully) {
-                $approvedMinutes += (int) ($log->advisor_approved_minutes ?? $log->minutes ?? 0);
-            } else {
-                $pendingMinutes += (int) ($log->minutes ?? 0);
-            }
-        }
+        $totals = Placement::query()->withHours()->findOrFail($placement->id);
+        $approvedMinutes = (int) $totals->approved_minutes;
+        $pendingMinutes = (int) $totals->pending_minutes;
 
         $required = $placement->required_hours !== null ? ((int) $placement->required_hours * 60) : null;
         $percent = $required && $required > 0 ? min(100, round(($approvedMinutes / $required) * 100, 1)) : null;
@@ -216,9 +199,10 @@ class AttendanceController extends Controller
         return [
             'id' => $log->id,
             'date' => $log->log_date,
-            'clock_in' => $log->clock_in->toIso8601String(),
+            'clock_in' => $log->clock_in?->toIso8601String(),
             'clock_out' => $log->clock_out?->toIso8601String(),
-            'clock_out_deadline' => $log->clock_out_deadline->toIso8601String(),
+            'clock_out_deadline' => $log->clock_out_deadline?->toIso8601String(),
+            'is_manual' => (bool) $log->is_manual,
             'minutes' => $log->minutes,
             'status' => $status,
             'review' => $log->relationLoaded('dailyLog') ? $log->reviewPayload() : null,

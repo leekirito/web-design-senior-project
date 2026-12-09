@@ -8,14 +8,16 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['placement_id', 'uploader_id', 'type', 'storage_id', 'original_name', 'mime', 'size', 'sha256', 'review_status', 'review_comment', 'reviewed_by', 'reviewed_at'])]
+#[Fillable(['placement_id', 'uploader_id', 'type', 'storage_id', 'original_name', 'mime', 'size', 'sha256', 'report_week', 'review_status', 'review_comment', 'reviewed_by', 'reviewed_at'])]
 #[Hidden(['storage_id', 'sha256'])]
 class Document extends Model
 {
     use HasFactory;
 
     public const STATUS_SUBMITTED = 'submitted';
+
     public const STATUS_APPROVED = 'approved';
+
     public const STATUS_REJECTED = 'rejected';
 
     protected $attributes = [

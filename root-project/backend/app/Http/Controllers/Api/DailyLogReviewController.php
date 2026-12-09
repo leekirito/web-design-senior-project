@@ -7,11 +7,14 @@ use App\Models\DailyLogReviewDecision;
 use App\Models\Placement;
 use App\Models\TimeLog;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class DailyLogReviewController extends Controller
 {
@@ -20,7 +23,8 @@ class DailyLogReviewController extends Controller
         $user = $request->user();
         abort_unless($user->role === 'supervisor', 403);
 
-        $status = $request->string('status', 'pending')->toString();
+        $filters = $request->validate(['status' => ['nullable', 'in:pending,returned,approved,all'], 'week' => ['nullable', 'date_format:Y-m-d']]);
+        $status = $filters['status'] ?? 'pending';
         $query = TimeLog::query()
             ->whereHas('dailyLog')
             ->whereHas('placement', fn (Builder $q) => $q->visibleTo($user))
@@ -32,11 +36,13 @@ class DailyLogReviewController extends Controller
             if ($status === 'approved') {
                 $q->where('mentor_review_status', TimeLog::REVIEW_APPROVED)
                     ->where('advisor_review_status', TimeLog::REVIEW_APPROVED);
+
                 return;
             }
             if ($status === 'returned') {
                 $q->where('mentor_review_status', TimeLog::REVIEW_REJECTED)
                     ->orWhere('advisor_review_status', TimeLog::REVIEW_REJECTED);
+
                 return;
             }
             if ($status === 'all') {
@@ -85,18 +91,33 @@ class DailyLogReviewController extends Controller
 
     public function bulkReview(Request $request): JsonResponse
     {
+        $user = $request->user();
+        abort_unless($user->role === 'supervisor', 403);
         $validated = $request->validate([
-            'time_log_ids' => ['required', 'array', 'min:1', 'max:100'],
-            'time_log_ids.*' => ['integer'],
+            'time_log_ids' => ['required_without:week', 'prohibited_with:week', 'array', 'min:1', 'max:100'],
+            'time_log_ids.*' => ['integer', 'distinct'],
+            'week' => ['required_without:time_log_ids', 'date_format:Y-m-d'],
+            'placement_id' => ['required_with:week', 'integer'],
             'step' => ['required', 'in:mentor,advisor'],
             'action' => ['required', 'in:approved,rejected'],
             'comment' => ['nullable', 'string', 'max:2000', 'required_if:action,rejected'],
             'approved_minutes' => ['nullable', 'integer', 'min:0'],
         ]);
+        abort_unless($user->isSupervisor($validated['step']), 403);
+        $ids = $validated['time_log_ids'] ?? null;
+        if ($ids === null) {
+            $placement = Placement::query()->visibleTo($user)->findOrFail($validated['placement_id']);
+            $week = CarbonImmutable::parse($validated['week'], Placement::SHIFT_TIMEZONE);
+            $ids = $placement->timeLogs()
+                ->whereBetween('log_date', [$week->startOfWeek()->toDateString(), $week->endOfWeek()->toDateString()])
+                ->with('dailyLog')->get()->filter(fn (TimeLog $log) => $validated['step'] === 'mentor'
+                    ? $log->canMentorReview()
+                    : $log->canAdvisorReview())->modelKeys();
+        }
 
         $updated = [];
         $failed = [];
-        foreach ($validated['time_log_ids'] as $id) {
+        foreach ($ids as $id) {
             try {
                 $result = $this->applyReview(
                     $request->user(),
@@ -107,8 +128,12 @@ class DailyLogReviewController extends Controller
                     isset($validated['approved_minutes']) ? (int) $validated['approved_minutes'] : null,
                 );
                 $updated[] = $result->id;
-            } catch (\Throwable $e) {
-                $failed[] = ['id' => (int) $id, 'message' => $e->getMessage()];
+            } catch (HttpExceptionInterface $exception) {
+                $failed[] = ['id' => (int) $id, 'message' => $exception->getMessage() ?: 'This log cannot be reviewed.'];
+            } catch (ModelNotFoundException) {
+                $failed[] = ['id' => (int) $id, 'message' => 'This log is unavailable.'];
+            } catch (AuthorizationException) {
+                $failed[] = ['id' => (int) $id, 'message' => 'This log is unavailable.'];
             }
         }
 
@@ -158,8 +183,12 @@ class DailyLogReviewController extends Controller
 
             $minutes = null;
             if ($action === DailyLogReviewDecision::ACTION_APPROVE) {
-                $minutes = $approvedMinutes ?? (int) $log->minutes;
-                abort_unless($minutes >= 0 && $minutes <= (int) $log->minutes, 422, 'Approved minutes must be between 0 and the rendered minutes.');
+                $limit = min($log->minutes, config('ojt.daily_credit_limit'));
+                if ($step === DailyLogReviewDecision::STEP_ADVISOR) {
+                    $limit = min($limit, $log->mentor_approved_minutes ?? $limit);
+                }
+                $minutes = $approvedMinutes ?? $limit;
+                abort_unless($minutes >= 0 && $minutes <= $limit, 422, "Approved minutes must be between 0 and {$limit}.");
             } else {
                 $comment = trim((string) $comment);
                 abort_if($comment === '', 422, 'A comment is required when rejecting a log.');
@@ -207,6 +236,7 @@ class DailyLogReviewController extends Controller
     private function item(TimeLog $log): array
     {
         $placement = $log->placement;
+
         return [
             'id' => $log->id,
             'date' => $log->log_date,
@@ -222,6 +252,7 @@ class DailyLogReviewController extends Controller
             'review' => $log->reviewPayload(),
             'can_review_as_mentor' => $log->canMentorReview(),
             'can_review_as_advisor' => $log->canAdvisorReview(),
+            'credit_limit' => min($log->minutes ?? 0, config('ojt.daily_credit_limit')),
         ];
     }
 }

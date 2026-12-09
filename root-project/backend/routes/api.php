@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AuthController;
@@ -6,8 +6,11 @@ use App\Http\Controllers\Api\DailyLogController;
 use App\Http\Controllers\Api\DailyLogReviewController;
 use App\Http\Controllers\Api\DocumentController;
 use App\Http\Controllers\Api\HealthController;
+use App\Http\Controllers\Api\MilestoneController;
 use App\Http\Controllers\Api\OjtAdminController;
 use App\Http\Controllers\Api\PlacementController;
+use App\Http\Controllers\Api\StudentGroupController;
+use App\Http\Controllers\Api\SupervisorRecordsController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', HealthController::class);
@@ -32,6 +35,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/reviews/daily-logs/bulk', [DailyLogReviewController::class, 'bulkReview']);
     Route::post('/time-logs/{timeLog}/mentor-review', [DailyLogReviewController::class, 'reviewAsMentor']);
     Route::post('/time-logs/{timeLog}/advisor-review', [DailyLogReviewController::class, 'reviewAsAdvisor']);
+    Route::get('/supervisor/risk', [SupervisorRecordsController::class, 'risk']);
+    Route::post('/placements/{placement}/manual-hours', [SupervisorRecordsController::class, 'manualHours'])->whereNumber('placement');
+    Route::get('/student-groups', [StudentGroupController::class, 'index']);
+    Route::post('/student-groups', [StudentGroupController::class, 'store']);
+    Route::put('/student-groups/{group}', [StudentGroupController::class, 'update'])->whereNumber('group');
+    Route::post('/student-groups/{group}/bulk', [StudentGroupController::class, 'bulk'])->whereNumber('group');
+    Route::get('/milestones', [MilestoneController::class, 'index']);
+    Route::put('/milestones/{milestone}/rubric', [MilestoneController::class, 'rubric'])->whereNumber('milestone');
+    Route::put('/milestone-submissions/{submission}/grade', [MilestoneController::class, 'grade'])->whereNumber('submission');
 
     Route::get('/documents', [DocumentController::class, 'index']);
     Route::post('/documents', [DocumentController::class, 'store']);
@@ -46,5 +58,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/supervisors/{supervisor}', [OjtAdminController::class, 'updateSupervisor']);
         Route::post('/placements', [OjtAdminController::class, 'storePlacement']);
         Route::patch('/placements/{placement}', [OjtAdminController::class, 'updatePlacement']);
+        Route::post('/milestones', [MilestoneController::class, 'store']);
+        Route::put('/milestones/{milestone}', [MilestoneController::class, 'update'])->whereNumber('milestone');
+        Route::get('/hours-and-grades.csv', [SupervisorRecordsController::class, 'export']);
     });
 });

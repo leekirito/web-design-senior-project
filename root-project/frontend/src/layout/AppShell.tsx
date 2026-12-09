@@ -16,15 +16,20 @@ interface NavItem {
 const navigation: Record<AuthUser['role'], NavItem[]> = {
   student: [
     { id: 'today', label: 'Today', icon: 'clock' },
+    { id: 'history', label: 'History', icon: 'clipboard' },
+    { id: 'milestones', label: 'Milestones', icon: 'graduation' },
     { id: 'documents', label: 'Documents', icon: 'file' },
   ],
   supervisor: [
     { id: 'placements', label: 'Placements', icon: 'briefcase' },
+    { id: 'monitoring', label: 'Monitoring', icon: 'users' },
     { id: 'reviews', label: 'Reviews', icon: 'checkCircle' },
+    { id: 'milestones', label: 'Milestones', icon: 'graduation' },
     { id: 'documents', label: 'Documents', icon: 'file' },
   ],
   admin: [
     { id: 'placements', label: 'Placements', icon: 'briefcase' },
+    { id: 'milestones', label: 'Milestones', icon: 'graduation' },
     { id: 'documents', label: 'Documents', icon: 'file' },
     { id: 'setup', label: 'Setup', icon: 'building' },
   ],
@@ -95,7 +100,9 @@ export function AppShell({
   onLogout: () => void;
   children: ReactNode;
 }) {
-  const items = navigation[user.role];
+  const items = navigation[user.role].filter(
+    (item) => item.id !== 'milestones' || user.supervisor_type !== 'mentor',
+  );
   const current = items.find((item) => item.id === section);
 
   return (

@@ -95,3 +95,13 @@ export function errorText(error: unknown): string {
 
   return 'Unable to reach the API. Try again.';
 }
+
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  const blob = await apiRequest<Blob>(path, { responseType: 'blob' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

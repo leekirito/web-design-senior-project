@@ -19,4 +19,13 @@ class TimeLogFactory extends Factory
             'clock_out_deadline' => '2026-06-01 13:00:00',
         ];
     }
+
+    public function clockedOut(): static
+    {
+        return $this->state([
+            'status' => TimeLog::CLOCKED_OUT,
+            'clock_out' => '2026-06-01 09:00:00',
+            'minutes' => 480,
+        ]);
+    }
 }

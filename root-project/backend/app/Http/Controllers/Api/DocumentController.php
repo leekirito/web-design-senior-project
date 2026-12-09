@@ -4,15 +4,18 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Document;
+use App\Models\Milestone;
 use App\Models\Placement;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 class DocumentController extends Controller
@@ -38,6 +41,8 @@ class DocumentController extends Controller
         $maxFileKb = (int) config('ojt.max_file_kb');
         $validated = $request->validate([
             'type' => ['required', 'in:weekly_report,milestone'],
+            'milestone_id' => ['prohibited_unless:type,milestone', 'nullable', 'integer'],
+            'report_week' => ['prohibited_unless:type,weekly_report', 'nullable', 'date_format:Y-m-d'],
             'file' => ['bail', 'required', 'file', 'max:'.$maxFileKb, 'extensions:pdf', 'mimetypes:application/pdf'],
         ], [
             'file.uploaded' => 'The upload failed or exceeded the server size limit.',
@@ -45,11 +50,24 @@ class DocumentController extends Controller
             'file.extensions' => 'Choose a file with the .pdf extension.',
             'file.mimetypes' => 'Choose a valid PDF file.',
         ]);
+        $today = CarbonImmutable::today(Placement::SHIFT_TIMEZONE);
+        $week = null;
+        if ($validated['type'] === 'weekly_report') {
+            $selected = $validated['report_week'] ?? min($today->toDateString(), $placement->end_date);
+            $week = CarbonImmutable::parse($selected, Placement::SHIFT_TIMEZONE)->startOfWeek();
+            if (isset($validated['report_week'])) {
+                abort_if($week->gt($today) || $week->toDateString() > $placement->end_date || $week->endOfWeek()->toDateString() < $placement->start_date, 422,
+                    'Choose a current or past week within your placement.');
+            }
+        }
 
         $file = $validated['file'];
         $contents = file_get_contents($file->getPathname());
         if ($contents === false || ! $this->hasPdfStructure($contents)) {
             throw ValidationException::withMessages(['file' => 'The PDF is corrupt or incomplete.']);
+        }
+        if ($validated['type'] === 'milestone' && ! isset($validated['milestone_id'])) {
+            throw ValidationException::withMessages(['milestone_id' => 'Select a milestone for this PDF.']);
         }
 
         $originalName = basename(str_replace('\\', '/', $file->getClientOriginalName()));
@@ -64,6 +82,7 @@ class DocumentController extends Controller
             'mime' => 'application/pdf',
             'size' => strlen($contents),
             'sha256' => hash('sha256', $contents),
+            'report_week' => $week?->toDateString(),
             'review_status' => Document::STATUS_SUBMITTED,
         ]);
 
@@ -71,9 +90,30 @@ class DocumentController extends Controller
         $path = $document->storagePath();
         abort_unless($disk->put($path, $contents), 503, 'The PDF could not be stored. Try again.');
         try {
-            $document->save();
+            DB::transaction(function () use ($document, $validated, $placement, $today): void {
+                if ($validated['type'] !== 'milestone') {
+                    $document->save();
+
+                    return;
+                }
+
+                $current = Placement::query()->lockForUpdate()->findOrFail($placement->id);
+                $milestone = Milestone::query()->where('program', $current->program)->lockForUpdate()->find($validated['milestone_id']);
+                abort_if($milestone === null, 404, 'This milestone is unavailable.');
+                abort_if($milestone->due_date < $today->toDateString(), 422, 'The milestone deadline has passed.');
+                $rubric = $milestone->rubrics()->where('advisor_id', $current->advisor_id)->first();
+                abort_if($rubric === null, 409, 'The faculty advisor must define the rubric before submissions open.');
+                abort_if($milestone->submissions()->where('placement_id', $current->id)->exists(), 409, 'You already submitted this milestone.');
+                $document->save();
+                $milestone->submissions()->create([
+                    'milestone_rubric_id' => $rubric->id, 'placement_id' => $current->id, 'document_id' => $document->id,
+                ]);
+            });
         } catch (Throwable $exception) {
             $disk->delete($path);
+            if ($exception instanceof HttpExceptionInterface) {
+                throw $exception;
+            }
             report($exception);
             abort(503, 'The PDF could not be saved. Try again.');
         }
@@ -136,6 +176,7 @@ class DocumentController extends Controller
             'id' => $document->id,
             'original_name' => $document->original_name,
             'type' => $document->type,
+            'report_week' => $document->report_week,
             'size' => $document->size,
             'created_at' => $document->created_at?->toIso8601String(),
             'review_status' => $document->review_status ?? Document::STATUS_SUBMITTED,

@@ -24,9 +24,10 @@ export interface Placement {
 export interface AttendanceRecord {
   id: number;
   date: string;
-  clock_in: string;
+  clock_in: string | null;
   clock_out: string | null;
-  clock_out_deadline: string;
+  clock_out_deadline: string | null;
+  is_manual?: boolean;
   minutes: number | null;
   status: 'clocked_in' | 'clocked_out' | 'missed_clock_out';
 }
@@ -37,7 +38,13 @@ export interface DailyLogEntry {
   learnings: string;
 }
 
-export type ReviewStatus = 'not_submitted' | 'pending_mentor' | 'mentor_rejected' | 'pending_advisor' | 'advisor_rejected' | 'approved';
+export type ReviewStatus =
+  | 'not_submitted'
+  | 'pending_mentor'
+  | 'mentor_rejected'
+  | 'pending_advisor'
+  | 'advisor_rejected'
+  | 'approved';
 
 export interface ReviewStepState {
   status: 'pending' | 'approved' | 'rejected' | null;
@@ -90,12 +97,14 @@ export interface ReviewQueueItem {
   review: DailyLogReview;
   can_review_as_mentor: boolean;
   can_review_as_advisor: boolean;
+  credit_limit: number;
 }
 
 export interface DailyLogHistoryItem {
   id: number;
   date: string;
   minutes: number | null;
+  is_manual?: boolean;
   status: string;
   student: NamedRecord | null;
   company: NamedRecord | null;
@@ -108,6 +117,7 @@ export interface OjtDocument {
   id: number;
   original_name: string;
   type: 'weekly_report' | 'milestone';
+  report_week?: string | null;
   size: number;
   created_at: string;
   review_status: 'submitted' | 'approved' | 'rejected';
@@ -135,4 +145,12 @@ export interface Setup {
   unassigned: AuthUser[];
 }
 
-export type SectionId = 'today' | 'history' | 'placements' | 'documents' | 'setup' | 'reviews';
+export type SectionId =
+  | 'today'
+  | 'history'
+  | 'placements'
+  | 'documents'
+  | 'setup'
+  | 'reviews'
+  | 'milestones'
+  | 'monitoring';

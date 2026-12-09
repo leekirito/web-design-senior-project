@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 #[Fillable(['student_id', 'advisor_id', 'mentor_id', 'company_id', 'student_no', 'program',
     'start_date', 'end_date', 'required_hours', 'shift_start', 'shift_end'])]
@@ -64,6 +65,19 @@ class Placement extends Model
     public function timeLogs(): HasMany
     {
         return $this->hasMany(TimeLog::class);
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(Document::class);
+    }
+
+    #[Scope]
+    protected function withHours(Builder $query): Builder
+    {
+        return $query
+            ->withSum(['timeLogs as approved_minutes' => fn (Builder $logs) => $logs->counted()], DB::raw(TimeLog::CREDITED_MINUTES))
+            ->withSum(['timeLogs as pending_minutes' => fn (Builder $logs) => $logs->pendingApproval()], DB::raw('COALESCE(mentor_approved_minutes, minutes)'));
     }
 
     #[Scope]

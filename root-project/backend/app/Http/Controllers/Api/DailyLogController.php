@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 namespace App\Http\Controllers\Api;
 
@@ -16,12 +16,13 @@ class DailyLogController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $status = $request->string('status', 'all')->toString();
-        $week = $request->string('week', '')->toString();
+        $filters = $request->validate(['status' => ['nullable', 'in:all,pending,returned,approved'], 'week' => ['nullable', 'date_format:Y-m-d']]);
+        $status = $filters['status'] ?? 'all';
+        $week = $filters['week'] ?? '';
         $placementId = $request->integer('placement_id');
 
         $query = TimeLog::query()
-            ->whereHas('dailyLog')
+            ->where(fn (Builder $query) => $query->whereHas('dailyLog')->orWhere('is_manual', true))
             ->with([
                 'dailyLog',
                 'placement.student:id,name',
@@ -50,10 +51,12 @@ class DailyLogController extends Controller
 
         $items = $query->limit(200)->get()->map(function (TimeLog $log) {
             $placement = $log->placement;
+
             return [
                 'id' => $log->id,
                 'date' => $log->log_date,
                 'minutes' => $log->minutes,
+                'is_manual' => $log->is_manual,
                 'status' => $log->status,
                 'student' => $placement?->student ? ['id' => $placement->student->id, 'name' => $placement->student->name] : null,
                 'company' => $placement?->company ? ['id' => $placement->company->id, 'name' => $placement->company->name] : null,
@@ -78,7 +81,8 @@ class DailyLogController extends Controller
             $record = TimeLog::query()->where('student_id', $student->id)->lockForUpdate()->findOrFail($timeLog);
 
             $today = CarbonImmutable::today(Placement::SHIFT_TIMEZONE)->toDateString();
-            abort_unless($record->log_date === $today, 409, 'You can submit or edit a daily task log only on its attendance date.');
+            abort_unless($record->log_date === $today || $record->isReturnedForRevision(), 409, 'You can submit or edit a daily task log only on its attendance date unless a reviewer returns it for revision.');
+            abort_if($record->is_manual, 409, 'This attendance record was credited by a supervisor.');
             abort_if($record->hasSubmittedDailyLog() && $record->isDailyLogLocked(), 409, 'Your industry mentor has reviewed this log. It is locked.');
 
             $validated = $request->validate([
@@ -115,8 +119,8 @@ class DailyLogController extends Controller
     private function applyStatusFilter(Builder $query, string $status): void
     {
         if ($status === 'approved') {
-            $query->where('mentor_review_status', TimeLog::REVIEW_APPROVED)
-                ->where('advisor_review_status', TimeLog::REVIEW_APPROVED);
+            $query->counted();
+
             return;
         }
 
@@ -125,23 +129,12 @@ class DailyLogController extends Controller
                 $q->where('mentor_review_status', TimeLog::REVIEW_REJECTED)
                     ->orWhere('advisor_review_status', TimeLog::REVIEW_REJECTED);
             });
+
             return;
         }
 
         if ($status === 'pending') {
-            $query->where(function (Builder $q) {
-                $q->whereNull('mentor_review_status')
-                    ->orWhere(function (Builder $m) {
-                        $m->where('mentor_review_status', TimeLog::REVIEW_APPROVED)
-                            ->where(function (Builder $a) {
-                                $a->whereNull('advisor_review_status')
-                                    ->orWhere('advisor_review_status', TimeLog::REVIEW_PENDING);
-                            });
-                    });
-            })->where('mentor_review_status', '!=', TimeLog::REVIEW_REJECTED)
-                ->where(function (Builder $q) {
-                    $q->whereNull('advisor_review_status')->orWhere('advisor_review_status', '!=', TimeLog::REVIEW_REJECTED);
-                });
+            $query->pendingApproval();
         }
         // 'all' => no filter
     }

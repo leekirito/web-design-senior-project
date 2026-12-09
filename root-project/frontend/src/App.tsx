@@ -8,6 +8,9 @@ import { AdminSetupScreen } from './screens/AdminSetupScreen';
 import { DocumentsScreen } from './screens/DocumentsScreen';
 import { PlacementsScreen } from './screens/PlacementsScreen';
 import { ReviewsScreen } from './screens/ReviewsScreen';
+import { AdminExport } from './screens/AdminExport';
+import { MilestonesScreen } from './screens/MilestonesScreen';
+import { SupervisorTools } from './screens/SupervisorTools';
 import { StudentHistoryScreen } from './screens/StudentHistoryScreen';
 import { StudentTodayScreen } from './screens/StudentTodayScreen';
 import { BrandMark } from './components/Brand';
@@ -23,6 +26,7 @@ function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isCheckingSession, setIsCheckingSession] = useState(() => getToken() !== null);
   const [section, setSection] = useState<SectionId>('today');
+  const [reviewPlacement, setReviewPlacement] = useState<number | null>(null);
 
   const [placements, setPlacements] = useState<Placement[]>([]);
   const [placementsLoading, setPlacementsLoading] = useState(false);
@@ -110,13 +114,29 @@ function App() {
       : undefined;
 
   return (
-    <AppShell user={user} section={section} onNavigate={setSection} onLogout={() => void handleLogout()}>
-      {section === 'today' && (
-        user.role === 'student' ? (
-          <StudentTodayScreen placement={placement} isLoading={placementsLoading} error={placementsError} />
+    <AppShell
+      user={user}
+      section={section}
+      onNavigate={(next) => {
+        setReviewPlacement(null);
+        setSection(next);
+      }}
+      onLogout={() => void handleLogout()}
+    >
+      {section === 'today' &&
+        (user.role === 'student' ? (
+          <StudentTodayScreen
+            placement={placement}
+            isLoading={placementsLoading}
+            error={placementsError}
+          />
         ) : user.role === 'unassigned' ? (
           <div className="mx-auto max-w-4xl">
-            <PageHeader eyebrow="OJT record" title="Account recorded" description="Your sign-in works. An OJT administrator still needs to place your account." />
+            <PageHeader
+              eyebrow="OJT record"
+              title="Account recorded"
+              description="Your sign-in works. An OJT administrator still needs to place your account."
+            />
             <div className="mt-6 grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
               <Panel className="flex items-center justify-center">
                 <div className="text-center">
@@ -126,19 +146,40 @@ function App() {
                 </div>
               </Panel>
               <Panel>
-                <EmptyState icon="users" title="Waiting for placement" description="Nothing more is needed from you right now. Once the administrator assigns your role or placement, your record will open here. You can sign out and come back later." action={<Button variant="secondary" onClick={() => void handleLogout()}>Sign out</Button>} />
+                <EmptyState
+                  icon="users"
+                  title="Waiting for placement"
+                  description="Nothing more is needed from you right now. Once the administrator assigns your role or placement, your record will open here. You can sign out and come back later."
+                  action={
+                    <Button variant="secondary" onClick={() => void handleLogout()}>
+                      Sign out
+                    </Button>
+                  }
+                />
               </Panel>
             </div>
           </div>
         ) : (
           <div className="mx-auto max-w-4xl">
-            <PageHeader eyebrow="OJT record" title="Today" description="The daily attendance record is kept by students." />
+            <PageHeader
+              eyebrow="OJT record"
+              title="Today"
+              description="The daily attendance record is kept by students."
+            />
             <div className="mt-6">
-              <EmptyState icon="clock" title="No daily record for this role" description="Use Placements to review student records and hours, or Documents for submitted files." action={<Button variant="secondary" onClick={() => setSection('placements')}>Go to placements</Button>} />
+              <EmptyState
+                icon="clock"
+                title="No daily record for this role"
+                description="Use Placements to review student records and hours, or Documents for submitted files."
+                action={
+                  <Button variant="secondary" onClick={() => setSection('placements')}>
+                    Go to placements
+                  </Button>
+                }
+              />
             </div>
           </div>
-        )
-      )}
+        ))}
 
       {section === 'history' && user.role === 'student' && <StudentHistoryScreen />}
 
@@ -150,24 +191,55 @@ function App() {
           error={placementsError}
           onRetry={() => void loadPlacements()}
           onOpenSetup={user.role === 'admin' ? () => setSection('setup') : undefined}
-          onPlacementChange={(placement) => setPlacements((list) => list.map((item) => (item.id === placement.id ? placement : item)))}
+          onPlacementChange={(placement) =>
+            setPlacements((list) =>
+              list.map((item) => (item.id === placement.id ? placement : item)),
+            )
+          }
         />
       )}
 
-      {section === 'reviews' && user.role === 'supervisor' && <ReviewsScreen user={user} />}
+      {section === 'reviews' && user.role === 'supervisor' && (
+        <ReviewsScreen user={user} placements={placements} initialPlacement={reviewPlacement} />
+      )}
+      {section === 'monitoring' && user.role === 'supervisor' && (
+        <SupervisorTools
+          user={user}
+          placements={placements}
+          onApplied={() => void loadPlacements()}
+          onReview={(id) => {
+            setReviewPlacement(id);
+            setSection('reviews');
+          }}
+        />
+      )}
+      {section === 'milestones' && <MilestonesScreen user={user} />}
 
       {section === 'documents' && (
-        <DocumentsScreen user={user} canUpload={canUpload} uploadBlockedReason={uploadBlockedReason} />
+        <DocumentsScreen
+          user={user}
+          canUpload={canUpload}
+          uploadBlockedReason={uploadBlockedReason}
+        />
       )}
 
       {section === 'setup' && user.role === 'admin' && (
-        <AdminSetupScreen
-          placements={placements}
-          placementsLoading={placementsLoading}
-          placementsError={placementsError}
-          onRetryPlacements={() => void loadPlacements()}
-          onPlacementChange={(placement) => setPlacements((list) => list.some((i) => i.id === placement.id) ? list.map((i) => (i.id === placement.id ? placement : i)) : [...list, placement])}
-        />
+        <div className="space-y-5">
+          <AdminSetupScreen
+            placements={placements}
+            placementsLoading={placementsLoading}
+            placementsError={placementsError}
+            onRetryPlacements={() => void loadPlacements()}
+            onPlacementChange={(placement) =>
+              setPlacements((list) =>
+                list.some((i) => i.id === placement.id)
+                  ? list.map((i) => (i.id === placement.id ? placement : i))
+                  : [...list, placement],
+              )
+            }
+          />
+          <AdminExport placements={placements} />
+        </div>
       )}
     </AppShell>
   );
