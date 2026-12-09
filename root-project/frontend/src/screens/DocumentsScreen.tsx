@@ -173,7 +173,7 @@ export function DocumentsScreen({
             header: 'Student',
             hideBelow: 'md' as const,
             cell: (document: OjtDocument) => (
-              <span className="text-ink">{document.placement?.student?.name ?? '-'}</span>
+              <span className="whitespace-nowrap tabular-nums text-ink">{document.placement?.student?.name ?? '-'}</span>
             ),
           },
         ]
