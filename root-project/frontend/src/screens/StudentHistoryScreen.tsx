@@ -186,12 +186,12 @@ export function StudentHistoryScreen() {
             }
           />
           {!selected ? (
-            <p className="text-small text-ink-muted">
+            <p className="text-small text-ink-muted mt-3">
               Choose a log to see tasks, learnings, and review decisions.
             </p>
           ) : (
             <div className="space-y-4">
-              <dl className="grid grid-cols-2 gap-3 text-small">
+              <dl className="grid grid-cols-2 gap-3 text-small mt-3">
                 <div>
                   <dt className="text-micro text-ink-muted">Rendered</dt>
                   <dd className="text-ink">

@@ -194,7 +194,7 @@ export function DocumentsScreen({
       align: 'right',
       hideBelow: 'md',
       cell: (document) => (
-        <span className="tabular-nums text-ink">{formatFileSize(document.size)}</span>
+        <span className="whitespace-nowrap tabular-nums text-ink">{formatFileSize(document.size)}</span>
       ),
     },
   ];
@@ -234,6 +234,7 @@ export function DocumentsScreen({
               successMessage="Document uploaded."
               hideHeading
               resetAfterSave
+              actionsAlign="end"
               onSave={async (data) => {
                 data.set('type', 'weekly_report');
                 const uploaded = await apiRequest<OjtDocument>('/documents', {
@@ -344,7 +345,7 @@ export function DocumentsScreen({
                 }
               />
               {!selected ? (
-                <p className="text-small text-ink-muted">Choose a file from the list.</p>
+                <p className="text-small text-ink-muted mt-3">Choose a file from the list.</p>
               ) : (
                 <div className="space-y-4">
                   <dl className="grid gap-3 text-small">

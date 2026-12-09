@@ -430,7 +430,7 @@ export function StudentTodayScreen({
           />
 
           {!logContext ? (
-            <p className="text-small text-ink-muted">
+            <p className="text-small text-ink-muted mt-3">
               Clock in to start today’s log. The log is tied to today’s attendance record.
             </p>
           ) : logContext.locked ? (

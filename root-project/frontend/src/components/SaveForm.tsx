@@ -13,6 +13,7 @@ export function SaveForm({
   onSave,
   resetAfterSave = false,
   onCancel,
+  actionsAlign = 'start',
   children,
   className,
 }: {
@@ -24,6 +25,7 @@ export function SaveForm({
   onSave: (data: FormData) => Promise<void>;
   resetAfterSave?: boolean;
   onCancel?: () => void;
+  actionsAlign?: 'start' | 'end';
   children: ReactNode;
   className?: string;
 }) {
@@ -60,7 +62,12 @@ export function SaveForm({
       </div>
       <fieldset disabled={saving} className="flex min-w-0 flex-col gap-4">
         {children}
-        <div className="flex flex-wrap items-center gap-3">
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-3',
+            actionsAlign === 'end' ? 'justify-end' : 'justify-start',
+          )}
+        >
           <Button type="submit" loading={saving}>
             {submitLabel ?? title}
           </Button>
@@ -76,7 +83,7 @@ export function SaveForm({
             </Button>
           )}
         </div>
-        <div aria-live="polite">
+        <div aria-live="polite" className={status ? undefined : 'sr-only'}>
           {status && (
             <p
               role={status.error ? 'alert' : 'status'}

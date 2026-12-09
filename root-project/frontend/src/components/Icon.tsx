@@ -29,7 +29,8 @@ export type IconName =
   | 'shieldCheck'
   | 'arrowRight'
   | 'clipboard'
-  | 'pencil';
+  | 'pencil'
+  | 'trash';
 
 const paths: Record<IconName, ReactNode> = {
   sun: (
@@ -161,6 +162,13 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <path d="m4 20 4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z" />
       <path d="m13.5 6.5 3 3" />
+    </>
+  ),
+    trash: (
+    <>
+      <path d="M4 7h16M10 11v6M14 11v6" />
+      <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" />
+      <path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" />
     </>
   ),
 };

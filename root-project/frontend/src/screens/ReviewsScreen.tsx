@@ -262,7 +262,7 @@ export function ReviewsScreen({
             }
           />
           {!selected ? (
-            <p className="text-small text-ink-muted">
+            <p className="text-small text-ink-muted mt-3">
               Choose a log from the queue to see tasks, learnings, and record a decision.
             </p>
           ) : (
