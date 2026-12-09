@@ -36,6 +36,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/time-logs/{timeLog}/mentor-review', [DailyLogReviewController::class, 'reviewAsMentor']);
     Route::post('/time-logs/{timeLog}/advisor-review', [DailyLogReviewController::class, 'reviewAsAdvisor']);
     Route::get('/supervisor/risk', [SupervisorRecordsController::class, 'risk']);
+    Route::get('/placements/{placement}/manual-hours', [SupervisorRecordsController::class, 'pastHours'])->whereNumber('placement');
     Route::post('/placements/{placement}/manual-hours', [SupervisorRecordsController::class, 'manualHours'])->whereNumber('placement');
     Route::get('/student-groups', [StudentGroupController::class, 'index']);
     Route::post('/student-groups', [StudentGroupController::class, 'store']);

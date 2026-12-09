@@ -183,7 +183,7 @@ class DailyLogReviewController extends Controller
 
             $minutes = null;
             if ($action === DailyLogReviewDecision::ACTION_APPROVE) {
-                $limit = min($log->minutes, config('ojt.daily_credit_limit'));
+                $limit = $log->reviewLimit();
                 if ($step === DailyLogReviewDecision::STEP_ADVISOR) {
                     $limit = min($limit, $log->mentor_approved_minutes ?? $limit);
                 }
@@ -252,7 +252,7 @@ class DailyLogReviewController extends Controller
             'review' => $log->reviewPayload(),
             'can_review_as_mentor' => $log->canMentorReview(),
             'can_review_as_advisor' => $log->canAdvisorReview(),
-            'credit_limit' => min($log->minutes ?? 0, config('ojt.daily_credit_limit')),
+            'credit_limit' => $log->reviewLimit(),
         ];
     }
 }

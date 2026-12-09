@@ -18,6 +18,42 @@ class SupervisorAdminWorkflowsTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_pending_and_review_use_the_snapshotted_program_break(): void
+    {
+        config(['ojt.unpaid_break_minutes_by_program' => ['BSIT' => 90]]);
+        $placement = Placement::factory()->create(['program' => 'BSIT', 'shift_start' => '09:00', 'shift_end' => '18:00']);
+        Sanctum::actingAs($placement->student);
+        $this->travelTo(CarbonImmutable::parse('2026-06-08 09:00', 'Asia/Manila'));
+        $id = $this->postJson('/api/attendance/clock-in')->assertCreated()->json('id');
+        $this->travel(9)->hours();
+        $this->postJson("/api/attendance/{$id}/clock-out")->assertOk()->assertJsonPath('minutes', 540);
+        $this->putJson("/api/attendance/{$id}/daily-log", ['tasks_done' => 'Verified stock', 'learnings' => 'Tracked inventory'])
+            ->assertCreated();
+        config(['ojt.unpaid_break_minutes_by_program' => ['BSIT' => 0]]);
+        $this->getJson('/api/attendance')->assertOk()->assertJsonPath('hours_summary.pending_approval_minutes', 450);
+
+        Sanctum::actingAs($placement->mentor);
+        $this->postJson("/api/time-logs/{$id}/mentor-review", ['action' => 'approved', 'approved_minutes' => 451])
+            ->assertUnprocessable();
+        $this->postJson("/api/time-logs/{$id}/mentor-review", ['action' => 'approved'])
+            ->assertOk()->assertJsonPath('item.review.mentor.approved_minutes', 450);
+    }
+
+    public function test_assigned_supervisor_can_find_missed_past_clock_outs(): void
+    {
+        $placement = Placement::factory()->create();
+        $other = Placement::factory()->create();
+        TimeLog::factory()->for($placement)->for($placement->student, 'student')->create();
+        $this->travelTo(CarbonImmutable::parse('2026-06-08 09:00', 'Asia/Manila'));
+        $path = "/api/placements/{$placement->id}/manual-hours";
+
+        Sanctum::actingAs($other->mentor);
+        $this->getJson($path)->assertNotFound();
+        Sanctum::actingAs($placement->advisor);
+        $this->getJson($path)->assertOk()->assertJsonPath('entries.0.status', 'missed_clock_out')
+            ->assertJsonPath('entries.0.credit_suggestion', null);
+    }
+
     public function test_manual_hours_are_private_credited_immediately_and_audited(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-06-08 10:00', 'Asia/Manila'));

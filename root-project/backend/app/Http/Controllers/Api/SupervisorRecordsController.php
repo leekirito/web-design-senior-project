@@ -17,6 +17,26 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SupervisorRecordsController extends Controller
 {
+    public function pastHours(Request $request, int $placement): JsonResponse
+    {
+        $user = $request->user();
+        $record = Placement::query()->visibleTo($user)->findOrFail($placement);
+        Gate::authorize('updateRequiredHours', $record);
+        $now = CarbonImmutable::now('UTC');
+        $localDate = $now->setTimezone(Placement::SHIFT_TIMEZONE)->toDateString();
+        $entries = $record->timeLogs()->where('log_date', '<', $localDate)
+            ->whereBetween('log_date', [$record->start_date, $record->end_date])
+            ->latest('log_date')->limit(60)->get()
+            ->reject(fn (TimeLog $log) => $log->statusAt($now) === TimeLog::CLOCKED_IN)
+            ->map(fn (TimeLog $log) => [
+                'date' => $log->log_date, 'minutes' => $log->minutes,
+                'credit_suggestion' => $log->minutes === null ? null : ($log->is_manual ? $log->minutes : $log->reviewLimit()),
+                'status' => $log->statusAt($now), 'is_manual' => (bool) $log->is_manual,
+            ])->values();
+
+        return response()->json(['entries' => $entries, 'max_minutes' => config('ojt.daily_credit_limit')]);
+    }
+
     public function manualHours(Request $request, int $placement): JsonResponse
     {
         $data = $request->validate([
@@ -130,11 +150,12 @@ class SupervisorRecordsController extends Controller
 
         $last = $placement->last_log ? CarbonImmutable::parse($placement->last_log, Placement::SHIFT_TIMEZONE)->addDay() : $start;
         $workdays = 0;
-        for ($day = $last; $day->lt($today) && $day->lte($end) && $workdays < 5; $day = $day->addDay()) {
+        $inactiveLimit = (int) config('ojt.critical_inactive_days');
+        for ($day = $last; $day->lt($today) && $day->lte($end) && $workdays < $inactiveLimit; $day = $day->addDay()) {
             $workdays += (int) $day->isWeekday();
         }
         $risk = match (true) {
-            $behind > config('ojt.critical_gap') || $overdue >= config('ojt.critical_overdue') || $workdays >= config('ojt.critical_inactive_days') => 'critical',
+            $behind > config('ojt.critical_gap') || $overdue >= config('ojt.critical_overdue') || $workdays >= $inactiveLimit => 'critical',
             $behind >= config('ojt.at_risk_gap') || $overdue >= config('ojt.at_risk_overdue') => 'at_risk',
             default => 'on_track',
         };

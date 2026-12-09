@@ -6,11 +6,12 @@ import type { Placement } from '../lib/types';
 import { Button } from '../components/Button';
 import { DataTable, type DataTableColumn } from '../components/DataTable';
 import { EmptyState } from '../components/Feedback';
-import { TextAreaField, TextField } from '../components/Field';
+import { TextField } from '../components/Field';
 import { Icon } from '../components/Icon';
 import { PageHeader, Panel } from '../components/Panel';
 import { ProgressBar } from '../components/ProgressBar';
 import { SaveForm } from '../components/SaveForm';
+import { PastHoursForm } from './PastHoursForm';
 
 function TimelineCell({ placement }: { placement: Placement }) {
   const timeline = placementTimeline(placement.start_date, placement.end_date);
@@ -186,40 +187,7 @@ function PlacementDetail({
             </div>
           )}
 
-          {isSupervisor && (
-            <div className="rounded-panel border border-line p-4">
-              <SaveForm
-                title="Past-day hours"
-                submitLabel="Save credited hours"
-                resetAfterSave
-                description="Add a past entry or correct its credited time. The reason is saved with the edit."
-                onSave={async (data) => {
-                  await apiRequest('/placements/' + placement.id + '/manual-hours', {
-                    method: 'POST',
-                    body: Object.fromEntries(data),
-                  });
-                }}
-              >
-                <TextField
-                  label="Attendance date"
-                  name="date"
-                  type="date"
-                  min={placement.start_date}
-                  max={placement.end_date}
-                  required
-                />
-                <TextField
-                  label="Credited minutes"
-                  name="minutes"
-                  type="number"
-                  min={0}
-                  max={480}
-                  required
-                />
-                <TextAreaField label="Reason" name="reason" maxLength={2000} required />
-              </SaveForm>
-            </div>
-          )}
+          {isSupervisor && <PastHoursForm key={placement.id} placement={placement} />}
 
           {user.role === 'student' && (
             <p className="rounded-control border border-line bg-surface-2 px-3 py-2 text-small text-ink-muted">

@@ -90,10 +90,15 @@ class AttendanceController extends Controller
                 return response()->json($this->record($log->refresh(), $now));
             }
 
+            abort_if($now->lt($log->clock_in), 409, 'Server time precedes the clock-in time.');
+            $elapsed = intdiv($now->getTimestamp() - $log->clock_in->getTimestamp(), 60);
+            $breaks = config('ojt.unpaid_break_minutes_by_program', []);
+            $unpaid = max(0, (int) ($breaks[$log->placement->program] ?? 0));
             $log->update([
                 'clock_out' => $now,
                 'status' => TimeLog::CLOCKED_OUT,
-                'minutes' => intdiv($now->getTimestamp() - $log->clock_in->getTimestamp(), 60),
+                'minutes' => $elapsed,
+                'reviewable_minutes' => min(max(0, $elapsed - $unpaid), (int) config('ojt.daily_credit_limit')),
             ]);
 
             return response()->json($this->record($log->refresh(), $now));

@@ -75,9 +75,13 @@ class Placement extends Model
     #[Scope]
     protected function withHours(Builder $query): Builder
     {
+        $cap = (int) config('ojt.daily_credit_limit');
+        $limit = "COALESCE(reviewable_minutes, CASE WHEN minutes > {$cap} THEN {$cap} ELSE minutes END)";
+        $pending = "CASE WHEN mentor_approved_minutes < {$limit} THEN mentor_approved_minutes ELSE {$limit} END";
+
         return $query
             ->withSum(['timeLogs as approved_minutes' => fn (Builder $logs) => $logs->counted()], DB::raw(TimeLog::CREDITED_MINUTES))
-            ->withSum(['timeLogs as pending_minutes' => fn (Builder $logs) => $logs->pendingApproval()], DB::raw('COALESCE(mentor_approved_minutes, minutes)'));
+            ->withSum(['timeLogs as pending_minutes' => fn (Builder $logs) => $logs->pendingApproval()], DB::raw($pending));
     }
 
     #[Scope]

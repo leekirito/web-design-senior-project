@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
-    'placement_id', 'student_id', 'log_date', 'clock_in', 'clock_out_deadline', 'clock_out', 'minutes', 'status', 'is_manual',
+    'placement_id', 'student_id', 'log_date', 'clock_in', 'clock_out_deadline', 'clock_out', 'minutes', 'status', 'is_manual', 'reviewable_minutes',
     'mentor_reviewed_at', 'mentor_review_status', 'mentor_reviewed_by', 'mentor_approved_minutes', 'mentor_review_comment',
     'advisor_review_status', 'advisor_reviewed_by', 'advisor_reviewed_at', 'advisor_approved_minutes', 'advisor_review_comment',
 ])]
@@ -46,10 +46,16 @@ class TimeLog extends Model
             'mentor_reviewed_at' => 'immutable_datetime',
             'advisor_reviewed_at' => 'immutable_datetime',
             'minutes' => 'integer',
+            'reviewable_minutes' => 'integer',
             'is_manual' => 'boolean',
             'mentor_approved_minutes' => 'integer',
             'advisor_approved_minutes' => 'integer',
         ];
+    }
+
+    public function reviewLimit(): int
+    {
+        return $this->reviewable_minutes ?? min($this->minutes ?? 0, (int) config('ojt.daily_credit_limit'));
     }
 
     public function dailyLog(): HasOne
