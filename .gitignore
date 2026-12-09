@@ -1,0 +1,4 @@
+# Local-only design and product records (kept on disk, untracked)
+/.impeccable/
+/DESIGN.md
+/PRODUCT.md
