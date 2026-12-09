@@ -6,6 +6,7 @@ import type { SectionId } from '../lib/types';
 import { BrandMark } from '../components/Brand';
 import { Icon, type IconName } from '../components/Icon';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { NotificationsMenu } from '../components/NotificationsMenu';
 
 interface NavItem {
   id: SectionId;
@@ -196,6 +197,9 @@ export function AppShell({
 
               <div className="flex items-center gap-1 sm:gap-2">
                 <ThemeToggle />
+                {user.role !== 'unassigned' && (
+                  <NotificationsMenu key={user.id} onNavigate={onNavigate} />
+                )}
                 <UserMenu user={user} onLogout={onLogout} />
               </div>
             </div>

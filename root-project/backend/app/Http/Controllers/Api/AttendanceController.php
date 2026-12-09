@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Placement;
 use App\Models\TimeLog;
+use App\Notifications\OjtNotice;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -100,6 +101,9 @@ class AttendanceController extends Controller
                 'minutes' => $elapsed,
                 'reviewable_minutes' => min(max(0, $elapsed - $unpaid), (int) config('ojt.daily_credit_limit')),
             ]);
+            if ($log->canMentorReview()) {
+                OjtNotice::mentorReviewReady($log);
+            }
 
             return response()->json($this->record($log->refresh(), $now));
         });

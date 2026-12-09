@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Document;
 use App\Models\Milestone;
 use App\Models\Placement;
+use App\Notifications\OjtNotice;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -91,13 +92,20 @@ class DocumentController extends Controller
         abort_unless($disk->put($path, $contents), 503, 'The PDF could not be stored. Try again.');
         try {
             DB::transaction(function () use ($document, $validated, $placement, $today): void {
+                $current = Placement::query()->lockForUpdate()->findOrFail($placement->id);
                 if ($validated['type'] !== 'milestone') {
                     $document->save();
+                    foreach ([$current->mentor, $current->advisor] as $reviewer) {
+                        $reviewer->notify(new OjtNotice(
+                            'weekly_report_submitted', 'Weekly report ready for review',
+                            'An assigned student submitted a weekly report. Open Documents to review it.',
+                            'documents',
+                        ));
+                    }
 
                     return;
                 }
 
-                $current = Placement::query()->lockForUpdate()->findOrFail($placement->id);
                 $milestone = Milestone::query()->where('program', $current->program)->lockForUpdate()->find($validated['milestone_id']);
                 abort_if($milestone === null, 404, 'This milestone is unavailable.');
                 abort_if($milestone->due_date < $today->toDateString(), 422, 'The milestone deadline has passed.');
@@ -108,6 +116,11 @@ class DocumentController extends Controller
                 $milestone->submissions()->create([
                     'milestone_rubric_id' => $rubric->id, 'placement_id' => $current->id, 'document_id' => $document->id,
                 ]);
+                $current->advisor->notify(new OjtNotice(
+                    'milestone_submitted', 'Milestone ready for grading',
+                    "An assigned student submitted {$milestone->title}. Open Milestones to grade it.",
+                    'milestones',
+                ));
             });
         } catch (Throwable $exception) {
             $disk->delete($path);

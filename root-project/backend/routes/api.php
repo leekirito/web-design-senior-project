@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\DailyLogReviewController;
 use App\Http\Controllers\Api\DocumentController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\MilestoneController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OjtAdminController;
 use App\Http\Controllers\Api\PlacementController;
 use App\Http\Controllers\Api\StudentGroupController;
@@ -21,6 +22,9 @@ Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', [AuthController::class, 'user']);
     Route::post('/logout', [AuthController::class, 'logout']);
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::patch('/notifications/read-all', [NotificationController::class, 'readAll']);
+    Route::patch('/notifications/{notification}/read', [NotificationController::class, 'read'])->whereUuid('notification');
 
     Route::get('/placements', [PlacementController::class, 'index']);
     Route::patch('/placements/{placement}/required-hours', [PlacementController::class, 'updateRequiredHours']);

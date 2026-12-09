@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DailyLogReviewDecision;
 use App\Models\Placement;
 use App\Models\TimeLog;
+use App\Notifications\OjtNotice;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -227,6 +228,19 @@ class DailyLogReviewController extends Controller
             }
 
             $log->save();
+            if ($action === DailyLogReviewDecision::ACTION_REJECT) {
+                $log->placement->student->notify(new OjtNotice(
+                    'daily_log_rejected', 'Daily log returned',
+                    "Your log for {$log->log_date} was returned. Open History to read the feedback and resubmit.",
+                    'history',
+                ));
+            } elseif ($step === DailyLogReviewDecision::STEP_MENTOR) {
+                $log->placement->advisor->notify(new OjtNotice(
+                    'advisor_review_ready', 'Daily log ready for final review',
+                    "The mentor approved a log for {$log->log_date}. It is ready for your final review.",
+                    'reviews',
+                ));
+            }
             $log->load(['dailyLog', 'placement.student:id,name', 'placement.company:id,name', 'placement.advisor:id,name', 'placement.mentor:id,name', 'mentorReviewer:id,name', 'advisorReviewer:id,name']);
 
             return $log;

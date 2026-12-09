@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Placement;
 use App\Models\TimeLog;
+use App\Notifications\OjtNotice;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -91,6 +92,7 @@ class DailyLogController extends Controller
             ]);
 
             $existed = $record->dailyLog()->exists();
+            $wasReturned = $record->isReturnedForRevision();
             $log = $record->dailyLog()->updateOrCreate([], $validated);
 
             // Resubmission after rejection returns to mentor review sequence.
@@ -107,6 +109,9 @@ class DailyLogController extends Controller
                 'advisor_review_comment' => null,
             ])->save();
             $record->load('mentorReviewer:id,name', 'advisorReviewer:id,name', 'dailyLog');
+            if ((! $existed || $wasReturned) && $record->canMentorReview()) {
+                OjtNotice::mentorReviewReady($record);
+            }
 
             return response()->json([
                 ...$log->only(['id', 'time_log_id', 'tasks_done', 'learnings', 'created_at', 'updated_at']),

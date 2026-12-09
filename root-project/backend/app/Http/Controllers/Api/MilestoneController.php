@@ -8,6 +8,7 @@ use App\Models\Milestone;
 use App\Models\MilestoneSubmission;
 use App\Models\Placement;
 use App\Models\User;
+use App\Notifications\OjtNotice;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -102,7 +103,7 @@ class MilestoneController extends Controller
 
         return DB::transaction(function () use ($request, $advisor, $submission): JsonResponse {
             $record = MilestoneSubmission::query()->whereHas('placement', fn (Builder $query) => $query->visibleTo($advisor))
-                ->lockForUpdate()->with(['placement.student:id,name', 'rubric', 'document:id,original_name'])->findOrFail($submission);
+                ->lockForUpdate()->with(['placement.student:id,name', 'rubric', 'document:id,original_name', 'milestone:id,title'])->findOrFail($submission);
             $data = $request->validate([
                 'score' => ['required', 'integer', 'between:0,'.$record->rubric->max_score],
                 'feedback' => ['nullable', 'string', 'max:5000'],
@@ -117,6 +118,13 @@ class MilestoneController extends Controller
             AuditLog::record($advisor, $data['post'] ? 'milestone_grade_posted' : 'milestone_grade_draft', $record, [
                 'before' => $before, 'after' => $record->only(['score', 'feedback', 'posted_at']),
             ]);
+            if ($data['post'] && $record->wasChanged(['score', 'feedback', 'posted_at'])) {
+                $record->placement->student->notify(new OjtNotice(
+                    'milestone_grade_posted', 'Milestone grade posted',
+                    "Your grade for {$record->milestone->title} is available.",
+                    'milestones',
+                ));
+            }
 
             return response()->json($this->submission($record, $advisor));
         }, 3);
