@@ -75,7 +75,7 @@ function CompaniesTab({ setup, onSaved }: { setup: Setup; onSaved: (company: Com
       key: 'contact',
       header: 'Contact',
       hideBelow: 'md',
-      cell: (item) => <span className="text-ink">{item.contact ?? 'Ã¢â‚¬â€'}</span>,
+      cell: (item) => <span className="text-ink">{item.contact ?? '—'}</span>,
     },
   ];
 
@@ -260,7 +260,7 @@ function SupervisorsTab({ setup, onSaved }: { setup: Setup; onSaved: (user: Auth
         <span className="text-ink">
           {user.company_id === null
             ? 'Ã¢â‚¬â€'
-            : (setup.companies.find((company) => company.id === user.company_id)?.name ?? 'Ã¢â‚¬â€')}
+            : (setup.companies.find((company) => company.id === user.company_id)?.name ?? '—')}
         </span>
       ),
     },
@@ -618,13 +618,13 @@ export function AdminSetupScreen({
 
   const summary =
     loading && !setup
-      ? 'Loading setup recordsÃ¢â‚¬Â¦'
+      ? 'Loading setup records…'
       : setup
         ? `${setup.companies.length} ${
             setup.companies.length === 1 ? 'company' : 'companies'
-          } Ã‚Â· ${setup.supervisors.length} ${
+          } · ${setup.supervisors.length} ${
             setup.supervisors.length === 1 ? 'supervisor' : 'supervisors'
-          } Ã‚Â· ${placements?.length ?? 0} ${
+          } · ${placements?.length ?? 0} ${
             (placements?.length ?? 0) === 1 ? 'placement' : 'placements'
           }`
         : 'Companies, supervisors, and student placements';
