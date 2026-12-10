@@ -117,14 +117,14 @@ export function StudentHistoryScreen() {
         description="Daily logs, review outcomes, and posted milestone grades."
       />
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] *:min-w-0">
         <Panel>
           <SectionHeader
             title="Daily logs"
             description="Filter by status or week."
             action={
-              <div className="flex gap-3">
-                <div className="w-40">
+              <div className="flex w-full flex-wrap gap-3 sm:w-auto">
+                <div className="min-w-0 w-full sm:w-40">
                   <SelectField
                     label="Status"
                     value={status}
@@ -136,7 +136,7 @@ export function StudentHistoryScreen() {
                     <option value="approved">Approved</option>
                   </SelectField>
                 </div>
-                <div className="w-44">
+                <div className="min-w-0 w-full sm:w-44">
                   <TextField
                     label="Week of"
                     type="date"
