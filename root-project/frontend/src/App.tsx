@@ -22,6 +22,23 @@ function sectionFor(user: AuthUser): SectionId {
   return user.role === 'student' || user.role === 'unassigned' ? 'today' : 'placements';
 }
 
+type NavState = { section: SectionId; reviewPlacement: number | null };
+
+function sameNav(a: NavState | null | undefined, b: NavState) {
+  return a?.section === b.section && (a.reviewPlacement ?? null) === b.reviewPlacement;
+}
+
+function readNavState(value: unknown): NavState | null {
+  if (!value || typeof value !== 'object') return null;
+  const candidate = value as { section?: unknown; reviewPlacement?: unknown };
+  if (typeof candidate.section !== 'string') return null;
+  return {
+    section: candidate.section as SectionId,
+    reviewPlacement:
+      typeof candidate.reviewPlacement === 'number' ? candidate.reviewPlacement : null,
+  };
+}
+
 function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isCheckingSession, setIsCheckingSession] = useState(() => getToken() !== null);
@@ -45,6 +62,18 @@ function App() {
     }
   }, []);
 
+  const navigate = useCallback((next: NavState, mode: 'push' | 'replace' = 'push') => {
+    const current = readNavState(window.history.state);
+    if (mode === 'push') {
+      if (sameNav(current, next)) return;
+      window.history.pushState(next, '');
+    } else {
+      window.history.replaceState(next, '');
+    }
+    setSection(next.section);
+    setReviewPlacement(next.reviewPlacement);
+  }, []);
+
   useEffect(() => {
     if (getToken() === null) return;
     const controller = new AbortController();
@@ -54,12 +83,16 @@ function App() {
       .then((currentUser: AuthUser) => {
         if (controller.signal.aborted) return;
         setUser(currentUser);
-        setSection(sectionFor(currentUser));
+        const next = { section: sectionFor(currentUser), reviewPlacement: null };
+        setSection(next.section);
+        setReviewPlacement(next.reviewPlacement);
+        window.history.replaceState(next, '');
       })
       .catch(() => {
         if (controller.signal.aborted) return;
         clearToken();
         setUser(null);
+        window.history.replaceState(null, '');
       })
       .finally(() => {
         if (!controller.signal.aborted) setIsCheckingSession(false);
@@ -67,6 +100,20 @@ function App() {
 
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const onPopState = (event: PopStateEvent) => {
+      const next = readNavState(event.state) ?? {
+        section: sectionFor(user),
+        reviewPlacement: null,
+      };
+      setSection(next.section);
+      setReviewPlacement(next.reviewPlacement);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [user]);
 
   useEffect(() => {
     if (!user || user.role === 'unassigned') return;
@@ -83,12 +130,17 @@ function App() {
       setUser(null);
       setPlacements([]);
       setSection('today');
+      setReviewPlacement(null);
+      window.history.replaceState(null, '');
     }
   }
 
   function handleAuthenticated(currentUser: AuthUser) {
     setUser(currentUser);
-    setSection(sectionFor(currentUser));
+    const next = { section: sectionFor(currentUser), reviewPlacement: null };
+    setSection(next.section);
+    setReviewPlacement(next.reviewPlacement);
+    window.history.replaceState(next, '');
   }
 
   if (isCheckingSession) {
@@ -117,10 +169,7 @@ function App() {
     <AppShell
       user={user}
       section={section}
-      onNavigate={(next) => {
-        setReviewPlacement(null);
-        setSection(next);
-      }}
+      onNavigate={(next) => navigate({ section: next, reviewPlacement: null })}
       onLogout={() => void handleLogout()}
     >
       {section === 'today' &&
@@ -172,7 +221,10 @@ function App() {
                 title="No daily record for this role"
                 description="Use Placements to review student records and hours, or Documents for submitted files."
                 action={
-                  <Button variant="secondary" onClick={() => setSection('placements')}>
+                  <Button
+                    variant="secondary"
+                    onClick={() => navigate({ section: 'placements', reviewPlacement: null })}
+                  >
                     Go to placements
                   </Button>
                 }
@@ -190,7 +242,11 @@ function App() {
           loading={placementsLoading}
           error={placementsError}
           onRetry={() => void loadPlacements()}
-          onOpenSetup={user.role === 'admin' ? () => setSection('setup') : undefined}
+          onOpenSetup={
+            user.role === 'admin'
+              ? () => navigate({ section: 'setup', reviewPlacement: null })
+              : undefined
+          }
           onPlacementChange={(placement) =>
             setPlacements((list) =>
               list.map((item) => (item.id === placement.id ? placement : item)),
@@ -207,10 +263,7 @@ function App() {
           user={user}
           placements={placements}
           onApplied={() => void loadPlacements()}
-          onReview={(id) => {
-            setReviewPlacement(id);
-            setSection('reviews');
-          }}
+          onReview={(id) => navigate({ section: 'reviews', reviewPlacement: id })}
         />
       )}
       {section === 'milestones' && <MilestonesScreen user={user} />}
