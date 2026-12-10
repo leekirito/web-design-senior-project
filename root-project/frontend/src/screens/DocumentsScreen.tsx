@@ -141,7 +141,7 @@ export function DocumentsScreen({
             <Icon name="file" size={15} />
           </span>
           <span className="min-w-0">
-            <span className="block max-w-72 truncate font-medium text-ink">
+            <span className="block whitespace-normal break-words font-medium text-ink">
               {document.original_name}
             </span>
             <span className="block text-micro text-ink-muted">PDF</span>
@@ -220,7 +220,7 @@ export function DocumentsScreen({
           </Button>
         }
       />
-
+      
       {user.role === 'student' && canUpload && list && (
         <Panel>
           <SectionHeader

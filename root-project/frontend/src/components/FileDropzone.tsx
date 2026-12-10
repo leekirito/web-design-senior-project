@@ -133,7 +133,7 @@ export function FileDropzone({
         <div className="flex items-center justify-between gap-3 rounded-control border border-line bg-surface-2 px-3 py-2">
           <span className="flex min-w-0 items-center gap-2 text-sm text-ink-muted">
             <Icon name="file" size={14} className="shrink-0" />
-            <span className="truncate">{file.name}</span>
+            <span className="whitespace-normal break-words">{file.name}</span>
             <span className="shrink-0 tabular-nums">{(file.size / 1024).toFixed(0)} KB</span>
           </span>
           <button

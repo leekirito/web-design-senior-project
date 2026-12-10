@@ -75,7 +75,7 @@ function CompaniesTab({ setup, onSaved }: { setup: Setup; onSaved: (company: Com
       key: 'contact',
       header: 'Contact',
       hideBelow: 'md',
-      cell: (item) => <span className="text-ink">{item.contact ?? '—'}</span>,
+      cell: (item) => <span className="text-ink">{item.contact ?? 'Ã¢â‚¬â€'}</span>,
     },
   ];
 
@@ -235,8 +235,8 @@ function SupervisorsTab({ setup, onSaved }: { setup: Setup; onSaved: (user: Auth
       header: 'Supervisor',
       cell: (user) => (
         <div className="min-w-0">
-          <p className="font-semibold text-ink">{user.name}</p>
-          <p className="truncate text-micro text-ink-muted">{user.email}</p>
+          <p className="whitespace-normal break-words font-semibold text-ink">{user.name}</p>
+          <p className="whitespace-normal break-all text-micro text-ink-muted">{user.email}</p>
         </div>
       ),
     },
@@ -259,8 +259,8 @@ function SupervisorsTab({ setup, onSaved }: { setup: Setup; onSaved: (user: Auth
       cell: (user) => (
         <span className="text-ink">
           {user.company_id === null
-            ? '—'
-            : (setup.companies.find((company) => company.id === user.company_id)?.name ?? '—')}
+            ? 'Ã¢â‚¬â€'
+            : (setup.companies.find((company) => company.id === user.company_id)?.name ?? 'Ã¢â‚¬â€')}
         </span>
       ),
     },
@@ -443,8 +443,8 @@ function PlacementsTab({
       header: 'Student',
       cell: (item) => (
         <div className="min-w-0">
-          <p className="font-semibold text-ink">{item.student.name}</p>
-          <p className="truncate text-micro tabular-nums text-ink-muted">
+          <p className="whitespace-normal break-words font-semibold text-ink">{item.student.name}</p>
+          <p className="whitespace-normal break-words text-micro tabular-nums text-ink-muted">
             {item.student_no} · {item.program}
           </p>
         </div>
@@ -618,13 +618,13 @@ export function AdminSetupScreen({
 
   const summary =
     loading && !setup
-      ? 'Loading setup records…'
+      ? 'Loading setup recordsÃ¢â‚¬Â¦'
       : setup
         ? `${setup.companies.length} ${
             setup.companies.length === 1 ? 'company' : 'companies'
-          } · ${setup.supervisors.length} ${
+          } Ã‚Â· ${setup.supervisors.length} ${
             setup.supervisors.length === 1 ? 'supervisor' : 'supervisors'
-          } · ${placements?.length ?? 0} ${
+          } Ã‚Â· ${placements?.length ?? 0} ${
             (placements?.length ?? 0) === 1 ? 'placement' : 'placements'
           }`
         : 'Companies, supervisors, and student placements';
