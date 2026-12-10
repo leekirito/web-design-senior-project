@@ -267,7 +267,7 @@ export function ReviewsScreen({
             </p>
           ) : (
             <div className="space-y-4">
-              <div className="rounded-md border border-border bg-paper px-4 py-3">
+              <div className="rounded-md border border-border bg-paper px-4 py-3 mt-3">
                 <p className="text-micro font-medium tracking-[0.06em] text-ink-muted uppercase">
                   Tasks done
                 </p>
