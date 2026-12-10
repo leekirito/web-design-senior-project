@@ -1,4 +1,5 @@
 ﻿import type { ReactNode } from 'react';
+import { Fragment } from 'react';
 import { cn } from '../lib/cn';
 import { EmptyState, ErrorState, Skeleton } from './Feedback';
 
@@ -32,6 +33,8 @@ export interface DataTableProps<T> {
   actions?: (row: T) => ReactNode;
   actionsHeader?: string;
   onRowClick?: (row: T) => void;
+  expandedRowKey?: string | number | null;
+  renderExpandedRow?: (row: T) => ReactNode;
 }
 
 export function DataTable<T>({
@@ -48,6 +51,8 @@ export function DataTable<T>({
   actions,
   actionsHeader = 'Actions',
   onRowClick,
+  expandedRowKey = null,
+  renderExpandedRow,
 }: DataTableProps<T>) {
   if (error) {
     return <ErrorState message={error} onRetry={onRetry} />;
@@ -123,26 +128,48 @@ export function DataTable<T>({
                       )}
                     </tr>
                   ))
-                : rows.map((row) => (
-                    <tr key={rowKey(row)} className={cn(onRowClick ? 'cursor-pointer hover:bg-surface-2/60' : 'hover:bg-surface-2/60')} onClick={onRowClick ? () => onRowClick(row) : undefined}>
-                      {columns.map((column) => (
-                        <td
-                          key={column.key}
+                : rows.map((row) => {
+                    const key = rowKey(row);
+                    const expanded = renderExpandedRow && expandedRowKey === key;
+                    const colSpan = columns.length + (actions ? 1 : 0);
+
+                    return (
+                      <Fragment key={key}>
+                        <tr
                           className={cn(
-                            'px-4 py-3 align-middle text-ink',
-                            column.align === 'right' ? 'text-right' : 'text-left',
-                            column.hideBelow && hideClasses[column.hideBelow],
-                            column.className,
+                            onRowClick && 'cursor-pointer',
+                            'hover:bg-surface-2/60',
+                            expanded && 'bg-surface-2/40',
                           )}
+                          onClick={onRowClick ? () => onRowClick(row) : undefined}
                         >
-                          {column.cell(row)}
-                        </td>
-                      ))}
-                      {actions && (
-                        <td className="px-4 py-3 text-right align-middle">{actions(row)}</td>
-                      )}
-                    </tr>
-                  ))}
+                          {columns.map((column) => (
+                            <td
+                              key={column.key}
+                              className={cn(
+                                'px-4 py-3 align-middle text-ink',
+                                column.align === 'right' ? 'text-right' : 'text-left',
+                                column.hideBelow && hideClasses[column.hideBelow],
+                                column.className,
+                              )}
+                            >
+                              {column.cell(row)}
+                            </td>
+                          ))}
+                          {actions && (
+                            <td className="px-4 py-3 text-right align-middle">{actions(row)}</td>
+                          )}
+                        </tr>
+                        {expanded && (
+                          <tr className="bg-surface-2/30">
+                            <td colSpan={colSpan} className="px-4 py-4">
+                              {renderExpandedRow(row)}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
             </tbody>
           </table>
         </div>
@@ -158,14 +185,23 @@ export function DataTable<T>({
               </div>
             ))
           : rows.map((row) => {
+              const key = rowKey(row);
+              const expanded = renderExpandedRow && expandedRowKey === key;
               const primary = mobileTitle ? mobileTitle(row) : columns[0]?.cell(row);
               const detailColumns = mobileTitle ? columns : columns.slice(1);
 
               return (
-                <article key={rowKey(row)} className="rounded-panel border border-line bg-surface p-4" onClick={onRowClick ? () => onRowClick(row) : undefined}>
+                <article
+                  key={key}
+                  className={cn(
+                    'rounded-panel border border-line bg-surface p-4',
+                    expanded && 'border-line-strong bg-surface-2/20',
+                  )}
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-small font-semibold text-ink">{primary}</div>
+                      <div className="whitespace-normal break-words text-small font-semibold text-ink">{primary}</div>
                     </div>
                     {actions && <div className="shrink-0">{actions(row)}</div>}
                   </div>
@@ -173,10 +209,13 @@ export function DataTable<T>({
                     {detailColumns.map((column) => (
                       <div key={column.key} className="min-w-0">
                         <dt className="text-micro text-ink-muted">{column.header}</dt>
-                        <dd className="mt-0.5 truncate text-small text-ink">{column.cell(row)}</dd>
+                        <dd className="mt-0.5 whitespace-normal break-words text-small text-ink">{column.cell(row)}</dd>
                       </div>
                     ))}
                   </dl>
+                  {expanded && (
+                    <div className="mt-4 border-t border-line pt-4">{renderExpandedRow(row)}</div>
+                  )}
                 </article>
               );
             })}

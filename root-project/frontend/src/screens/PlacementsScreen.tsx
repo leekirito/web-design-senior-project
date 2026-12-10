@@ -240,7 +240,6 @@ export function PlacementsScreen({
     : records;
 
   const companies = new Set(records.map((placement) => placement.company.name));
-  const selected = records.find((placement) => placement.id === selectedId) ?? null;
 
   const summary = loading
     ? 'Loading placement records…'
@@ -254,8 +253,10 @@ export function PlacementsScreen({
       header: 'Student',
       cell: (placement) => (
         <div className="min-w-0">
-          <p className="font-semibold text-ink">{placement.student.name}</p>
-          <p className="truncate text-micro tabular-nums text-ink-muted">
+          <p className="whitespace-normal break-words font-semibold text-ink">
+            {placement.student.name}
+          </p>
+          <p className="whitespace-normal break-words text-micro tabular-nums text-ink-muted">
             {placement.student_no} · {placement.program}
           </p>
         </div>
@@ -356,11 +357,22 @@ export function PlacementsScreen({
         error={error}
         onRetry={onRetry}
         mobileTitle={(placement) => placement.student.name}
+        expandedRowKey={selectedId}
+        renderExpandedRow={(placement) => (
+          <PlacementDetail
+            placement={placement}
+            user={user}
+            onClose={() => setSelectedId(null)}
+            onPlacementChange={onPlacementChange}
+            onOpenSetup={onOpenSetup}
+          />
+        )}
         actions={(placement) => (
           <Button
             variant="ghost"
             size="sm"
-            trailingIcon="chevronRight"
+            trailingIcon={selectedId === placement.id ? 'chevronDown' : 'chevronRight'}
+            aria-expanded={selectedId === placement.id}
             onClick={() => setSelectedId(selectedId === placement.id ? null : placement.id)}
           >
             {selectedId === placement.id ? 'Hide' : 'View'}
@@ -398,16 +410,6 @@ export function PlacementsScreen({
           )
         }
       />
-
-      {selected && (
-        <PlacementDetail
-          placement={selected}
-          user={user}
-          onClose={() => setSelectedId(null)}
-          onPlacementChange={onPlacementChange}
-          onOpenSetup={onOpenSetup}
-        />
-      )}
     </div>
   );
 }
